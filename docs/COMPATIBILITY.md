@@ -41,6 +41,6 @@ A running GPU process cannot provide token rates by itself. HTTP collection acce
 
 ## Desktop test scope
 
-The 0.2.0-rc.5 preview was tested on two clean snapshots of a fresh Pop!_OS 26.04 COSMIC 1.12 virtual machine. The checks covered fresh installation through APT and the per-user archive, launch from Applications, COSMIC Files in the upper-right tile, two-way clipboard transfers, settings persistence after reboot, optional desktop login startup, rollback to RC4, upgrade, removal and reinstallation. COSMIC Store handled a graphical reinstall after removal.
+SC7Vitals 1.0.0 was tested on two clean snapshots of a fresh Pop!_OS 26.04 COSMIC 1.12 virtual machine. One used the Debian package with APT and one used the per-user archive. Both passed launch from Applications, COSMIC Files in the upper-right tile, two-way clipboard transfers, settings persistence after reboot, optional desktop login startup, rollback to RC5, upgrade and removal. The graphical COSMIC Store reinstall was tested on RC5. See [upgrade instructions](DEPLOYMENT.md#upgrade-migration-and-rollback) for the transition to the new `sc7vitals` Debian package.
 
-The guest already had the required runtime libraries. It had virtual graphics and no physical temperature or fan channels. The dashboard stayed usable with missing readings. This test covered the earlier packages. See [upgrade instructions](DEPLOYMENT.md#upgrade-migration-and-rollback) for the transition to the new `sc7vitals` Debian package.
+The guest already had the required runtime libraries. It had virtual graphics and no physical temperature or fan channels. The dashboard stayed usable with missing readings. Some shutdowns printed a Wayland broken pipe message. The workspace still closed and cleanup completed.

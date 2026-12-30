@@ -1,6 +1,7 @@
 """Collect notices and protocol sources used by this private compositor build."""
 
 from collections import defaultdict
+from hashlib import sha256
 import os
 from pathlib import Path
 import re
@@ -11,6 +12,43 @@ from xml.etree import ElementTree
 
 
 HERE = Path(__file__).resolve().parent
+
+
+# Ubuntu 24.04 ships wayland-protocols 1.34 without this XML notice.
+# Use the upstream 1.49 notice only for that exact protocol and file.
+GESTURES = "wayland-protocols/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml"
+GESTURES_134_SHA256 = "657ed2fd332704fbdbd1a0818321082a7064de47eaac9912cfe23b0bf43bf594"
+GESTURES_NOTICE = """Copyright © 2015, 2021 Red Hat Inc.
+
+Permission to use, copy, modify, distribute, and sell this
+software and its documentation for any purpose is hereby granted
+without fee, provided that the above copyright notice appear in
+all copies and that both that copyright notice and this permission
+notice appear in supporting documentation, and that the name of
+the copyright holders not be used in advertising or publicity
+pertaining to distribution of the software without specific,
+written prior permission.  The copyright holders make no
+representations about the suitability of this software for any
+purpose.  It is provided "as is" without express or implied
+warranty.
+
+THE COPYRIGHT HOLDERS DISCLAIM ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS, IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY
+SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN
+AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE."""
+
+
+def protocol_notice(name: str, xml: bytes) -> str:
+    notice = ElementTree.fromstring(xml).findtext("copyright")
+    if notice and notice.strip():
+        return dedent(notice).strip()
+    if name == GESTURES and sha256(xml).hexdigest() == GESTURES_134_SHA256:
+        return GESTURES_NOTICE
+    raise ValueError(f"Missing protocol notice for {name}")
 
 
 def section(name: str, contents: str):
@@ -52,10 +90,7 @@ def notices(work: Path):
 
     protocols = defaultdict(list)
     for name, path in sorted(inputs.items()):
-        notice = ElementTree.parse(path).findtext("copyright")
-        if not notice:
-            raise ValueError(f"Missing protocol notice for {name}")
-        protocols[dedent(notice).strip()].append(name)
+        protocols[protocol_notice(name, path.read_bytes())].append(name)
     for text, names in protocols.items():
         section(", ".join(names), text)
 
