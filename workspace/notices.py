@@ -14,10 +14,13 @@ from xml.etree import ElementTree
 HERE = Path(__file__).resolve().parent
 
 
-# Ubuntu 24.04 ships wayland-protocols 1.34 without this XML notice.
-# Use the upstream 1.49 notice only for that exact protocol and file.
+# Ubuntu 24.04 ships wayland-protocols revisions without this XML notice.
+# Use the upstream 1.49 notice only for these exact files.
 GESTURES = "wayland-protocols/unstable/pointer-gestures/pointer-gestures-unstable-v1.xml"
-GESTURES_134_SHA256 = "657ed2fd332704fbdbd1a0818321082a7064de47eaac9912cfe23b0bf43bf594"
+GESTURES_SHA256 = {
+    "657ed2fd332704fbdbd1a0818321082a7064de47eaac9912cfe23b0bf43bf594",  # 1.34
+    "5cf5adedae4397b8aebf4d41c8c626112daf87aa689e86316b756e095ecda109",  # 1.45
+}
 GESTURES_NOTICE = """Copyright © 2015, 2021 Red Hat Inc.
 
 Permission to use, copy, modify, distribute, and sell this
@@ -46,7 +49,7 @@ def protocol_notice(name: str, xml: bytes) -> str:
     notice = ElementTree.fromstring(xml).findtext("copyright")
     if notice and notice.strip():
         return dedent(notice).strip()
-    if name == GESTURES and sha256(xml).hexdigest() == GESTURES_134_SHA256:
+    if name == GESTURES and sha256(xml).hexdigest() in GESTURES_SHA256:
         return GESTURES_NOTICE
     raise ValueError(f"Missing protocol notice for {name}")
 

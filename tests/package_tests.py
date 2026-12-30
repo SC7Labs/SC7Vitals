@@ -103,7 +103,8 @@ class ArchiveTests(unittest.TestCase):
             self.assertIn(f"{dep['name']} {dep['version']}    {dep['license']}\n", notices)
         workspace = package / "target/workspace"
         native = (workspace / "NOTICES.txt").read_text()
-        for text in ("LGPL 2.1", "server-decoration.xml (source)", "idle.xml (source)"):
+        for text in ("LGPL 2.1", "server-decoration.xml (source)", "idle.xml (source)",
+                     "pointer-gestures-unstable-v1.xml", "Copyright © 2015, 2021 Red Hat Inc."):
             self.assertIn(text, native)
         self.assertEqual({c["name"] for c in report["native"]}, {"sway", "wlroots"})
         for component in report["native"]:
