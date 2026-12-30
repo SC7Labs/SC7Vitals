@@ -1,0 +1,18 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=SC7Vitals
+GenericName=System and inference monitor
+Comment=Native Linux & AI telemetry by SC7Labs
+Exec=sc7-vitals %f
+Icon=dev.sc7labs.vitals
+Terminal=false
+Categories=System;Monitor;X-COSMIC;
+Keywords=SC7Labs;COSMIC;CPU;GPU;memory;disk;inference;telemetry;
+StartupWMClass=dev.sc7labs.vitals
+MimeType=application/x-sc7vitals;
+Actions=Settings;
+
+[Desktop Action Settings]
+Name=Settings
+Exec=sc7-vitals --settings

@@ -1,0 +1,59 @@
+name: SC7Vitals native regression checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run. Runs on main get their own group and all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  offline-checks:
+    name: Locked build, telemetry, rendering and desktop integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Install native build and test prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev xz-utils appstream \
+            libgtk-3-dev desktop-file-utils shared-mime-info libglib2.0-bin xvfb xauth \
+            libxtst6 python3-xlib adwaita-icon-theme dbus-daemon sway wtype wl-clipboard \
+            build-essential binutils git meson ninja-build pkg-config libwayland-dev \
+            libwayland-bin wayland-protocols libxkbcommon-dev libdrm-dev libpixman-1-dev \
+            libegl-dev libgbm-dev libgles-dev libjson-c-dev libevdev-dev libpcre2-dev \
+            libcairo2-dev libpango1.0-dev libinput-dev
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt,rust-docs
+          rustup default stable
+          cargo fetch --locked
+      - name: Check sources
+        run: |
+          for file in install.sh uninstall.sh scripts/*.sh workspace/*.sh tests/*.sh; do bash -n "$file"; done
+          python3 -m compileall -q scripts workspace tests
+          desktop-file-validate desktop/dev.sc7labs.vitals.desktop
+          cargo fmt --check
+          cargo clippy --locked --offline --all-targets -- -D warnings
+      - name: Exercise collectors and local inference adapters
+        run: |
+          cargo test --locked --offline
+          cargo test --locked --offline --lib inference:: -- --ignored
+          cargo build --locked --offline
+          python3 tests/inference_ui.py
+      - name: Build remapped release, pinned workspace and verify local archives
+        run: CARGO_NET_OFFLINE=true ./scripts/release.sh --deb
+      - name: Test desktop documents without touching host settings
+        run: |
+          /usr/bin/python3 tests/window_tests.py
+          tests/cosmic_files_parity_tests.sh --wayland

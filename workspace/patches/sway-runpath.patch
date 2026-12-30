@@ -1,0 +1,10 @@
+diff --git a/sway/meson.build b/sway/meson.build
+--- a/sway/meson.build
++++ b/sway/meson.build
+@@ -246,5 +246,6 @@ executable(
+ 	include_directories: [sway_inc],
+ 	dependencies: sway_deps,
+ 	link_with: [lib_sway_common],
++	install_rpath: '$ORIGIN',
+ 	install: true
+ )

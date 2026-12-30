@@ -1,0 +1,10 @@
+/target/
+/dist/
+/vendor/
+*.sc7vitals
+__pycache__/
+*.pyc
+*.swp
+*.swo
+.DS_Store
+.agent/
