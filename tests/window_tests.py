@@ -167,7 +167,7 @@ class WindowTest:
         return {p: json.loads(p.read_text()) for p in directory.glob("*.json")}
 
     def paste_replay(self, frames):
-        offset = self.log.stat().st_size
+        offset = len(self.log.read_text())
         self.key(self.main, "Control_L", "v")
         last = frames[-1]["elapsed_ms"]
         self.until("paste replay", lambda: f"frame_ms={last}\n" in self.log.read_text()[offset:])
@@ -218,12 +218,15 @@ class WindowTest:
         self.captures.add(path)
         self.key(self.main, "Control_L", "o")
         chooser = self.find("Open SC7Vitals capture")
+        time.sleep(.4)  # Let GTK finish enumerating the initial folder.
         self.key(chooser, "Control_L", "l")
         self.key(chooser, "Control_L", "a")
         for ch in path.name:
             self.key(chooser, "period" if ch == "." else ch)
-        offset = self.log.stat().st_size
+        offset = len(self.log.read_text())
+        time.sleep(.4)  # GTK resolves location entry matches asynchronously.
         self.key(chooser, "Return")
+        self.until("close file chooser", lambda: chooser not in self.windows())
         self.until("open event fixture", lambda: "frame_ms=7900\n" in self.log.read_text()[offset:])
         self.key(self.main, "Home")
         self.key(self.main, "Control_L", "l")
@@ -283,7 +286,7 @@ class WindowTest:
         # The original selection and the copy can have the same ending time.
         # Let GTK finish moving to the first frame before monitoring for the
         # pasted replay, or a pending repaint can be mistaken for that replay.
-        offset = self.log.stat().st_size
+        offset = len(self.log.read_text())
         self.key(self.main, "Home")
         self.until("paint first original sample", lambda:
                    f"frame_ms={base}\n" in self.log.read_text()[offset:])
@@ -301,7 +304,7 @@ class WindowTest:
     def resize(self, width, height):
         # Wait for a matching content allocation. GTK can draw an intermediate
         # frame using its old height, then lay out the scrolled area on idle.
-        start = self.log.stat().st_size
+        start = len(self.log.read_text())
         self.main.configure(width=width, height=height)
         self.d.sync()
 
@@ -331,7 +334,7 @@ class WindowTest:
 
         # Each change starts a new history. Wait for enough live frames, then
         # measure the whole exported recording independently of GUI paint time.
-        offset = self.log.stat().st_size
+        offset = len(self.log.read_text())
         self.until(f"live frames at {period} ms",
                    lambda: self.log.read_text()[offset:].count("sample_ms=") >= 12)
         frames = self.capture()
