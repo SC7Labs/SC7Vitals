@@ -30,7 +30,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y dpkg-dev xz-utils appstream \
             libgtk-3-dev desktop-file-utils shared-mime-info libglib2.0-bin xvfb xauth \
-            libxtst6 python3-xlib adwaita-icon-theme dbus-daemon sway wtype wl-clipboard \
+            libxtst6 python3-xlib librsvg2-common adwaita-icon-theme dbus-daemon sway wtype wl-clipboard \
             build-essential binutils git meson ninja-build pkg-config libwayland-dev \
             libwayland-bin wayland-protocols libxkbcommon-dev libdrm-dev libpixman-1-dev \
             libegl-dev libgbm-dev libgles-dev libjson-c-dev libevdev-dev libpcre2-dev \
@@ -53,7 +53,9 @@ jobs:
           python3 tests/inference_ui.py
       - name: Build remapped release, pinned workspace and verify local archives
         run: CARGO_NET_OFFLINE=true ./scripts/release.sh --deb
-      - name: Test desktop documents without touching host settings
-        run: |
-          /usr/bin/python3 tests/window_tests.py
-          tests/cosmic_files_parity_tests.sh --wayland
+      - name: Test desktop controls on a private Xvfb display
+        id: desktop
+        run: /usr/bin/python3 tests/window_tests.py
+      - name: Test document transfer on a headless Wayland desktop
+        if: ${{ !cancelled() && steps.desktop.outcome != 'skipped' }}
+        run: tests/cosmic_files_parity_tests.sh --wayland

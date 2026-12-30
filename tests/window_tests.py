@@ -26,7 +26,8 @@ def isolated_test():
     with tempfile.TemporaryDirectory(prefix="vitals-window-") as sandbox:
         base = Path(sandbox)
         home = base / "Profile Δ"
-        home.mkdir()
+        # GTK writes the recent-files list when the chooser opens a capture.
+        (home / ".local/share").mkdir(parents=True)
         runtime = base / "runtime"
         runtime.mkdir(mode=0o700)
         config = home / ".config"
@@ -475,9 +476,11 @@ def exercise():
                 suite.d.close()
             else:
                 suite.run()
-            assert not re.search(r"CRITICAL|panicked|WARNING|Theme error", log.read_text())
+            diagnostics = [line for line in log.read_text().splitlines()
+                           if re.search(r"CRITICAL|panicked|WARNING|Theme error", line)]
+            assert not diagnostics, diagnostics[:10]
         except Exception:
-            errors = [line for line in log.read_text().splitlines() if line and not line.startswith("paint_us=")]
+            errors = [line for line in log.read_text().splitlines() if line and not line.startswith(("paint_us=", "sample_ms="))]
             print("\n".join(errors[:10] + log.read_text().splitlines()[-8:]), file=sys.stderr)
             raise
         finally:
