@@ -22,13 +22,13 @@ pub enum Theme {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 pub enum Focus {
     #[default]
+    #[serde(alias = "Inference")]
     Auto,
     Overview,
     Processor,
     Graphics,
     Memory,
     Storage,
-    Inference,
     // Detail targets only. Never stored in the focus picker or hidden list.
     Cores,
     Cooling,
@@ -59,8 +59,6 @@ pub struct Preferences {
     pub focus: Focus,
     pub history_secs: u64,
     pub interval_ms: u64,
-    pub endpoint: String,
-    pub inference_ms: u64,
     pub fixed_scale: bool,
     pub share_clipboard: bool,
     pub hidden: Vec<Focus>,
@@ -80,8 +78,6 @@ impl Default for Preferences {
             focus: Focus::Auto,
             history_secs: 60,
             interval_ms: DEFAULT_INTERVAL_MS,
-            endpoint: String::new(),
-            inference_ms: 0,
             fixed_scale: false,
             share_clipboard: true,
             hidden: Vec::new(),
@@ -145,11 +141,6 @@ impl ProfileDir {
 }
 
 impl Preferences {
-    /// Auto focus may follow a busy model, but never rearranges the workspace.
-    pub fn inference_card(&self) -> bool {
-        self.focus == Focus::Inference && !self.hidden.contains(&Focus::Inference)
-    }
-
     pub fn load() -> Self {
         Self::load_from(&base())
     }
@@ -163,10 +154,9 @@ impl Preferences {
         if !valid_folder(&p.files_path) {
             p.files_path.clear();
         }
-        // A pre-1.0.1 profile must never silently resume polling. Only an
-        // explicit --source for this invocation can supply a legacy endpoint.
-        p.endpoint.clear();
-        p.inference_ms = 0;
+        if !FOCUSES.contains(&p.focus) {
+            p.focus = Focus::Auto;
+        }
         p.hidden.retain(|panel| PANELS.contains(panel));
         if !RANGES.contains(&p.history_secs) {
             p.history_secs = 60;
@@ -176,15 +166,6 @@ impl Preferences {
         }
         p
     }
-    pub fn prepare_dashboard(&mut self) {
-        // Retain explicit legacy rendering for offscreen recording tools.
-        if !FOCUSES.contains(&self.focus) {
-            self.focus = Focus::Auto;
-        }
-        self.endpoint.clear();
-        self.inference_ms = 0;
-    }
-
     pub fn save(&self) -> io::Result<()> {
         self.save_in(&base())
     }
@@ -346,7 +327,7 @@ mod preference_tests {
     fn rack_migration_ignores_commands_and_rejects_invalid_data() {
         let mut p = Preferences::default();
         p.merge_rack(br#"{"files_path":"/data/folder 2","share_clipboard":false,"gpu_custom_command":"unused","endpoint":"lad"}"#).unwrap();
-        assert!(!p.share_clipboard && p.endpoint.is_empty());
+        assert!(!p.share_clipboard);
         assert_eq!(p.files_path, "/data/folder 2");
         p.merge_rack(br#"{"files_path":"~/Documents"}"#).unwrap();
         assert_eq!(
@@ -373,13 +354,11 @@ mod preference_tests {
         let old = br#"{"endpoint":"lad","inference_ms":500,"focus":"Inference","interval_ms":100,
                      "hidden":["Memory","Inference"],"files_path":"/data","share_clipboard":false}"#;
         fs::write(&path, old).unwrap();
-        let mut p = Preferences::load_from(&dir);
-        assert!(p.endpoint.is_empty());
-        assert_eq!(p.inference_ms, 0);
-        p.prepare_dashboard();
+        let p = Preferences::load_from(&dir);
         assert_eq!(p.focus, Focus::Auto);
-        assert!(!FOCUSES.contains(&Focus::Inference));
-        assert!(!PANELS.contains(&Focus::Inference));
+        let saved = serde_json::to_value(&p).unwrap();
+        assert!(saved.get("endpoint").is_none());
+        assert!(saved.get("inference_ms").is_none());
         assert_eq!(p.hidden, [Focus::Memory]);
         assert_eq!(p.interval_ms, 100);
         assert_eq!(p.files_path, "/data");
@@ -393,17 +372,16 @@ mod preference_tests {
         let old: Preferences = serde_json::from_str(r#"{"interval_ms":100}"#).unwrap();
         assert!(old.share_clipboard);
         assert!(!old.fixed_scale);
-        assert_eq!((old.interval_ms, old.inference_ms), (100, 0));
+        assert_eq!(old.interval_ms, 100);
         let new = Preferences {
             share_clipboard: false,
             fixed_scale: true,
-            inference_ms: 1000,
             ..old
         };
         let restored: Preferences =
             serde_json::from_slice(&serde_json::to_vec(&new).unwrap()).unwrap();
         assert!(!restored.share_clipboard);
         assert!(restored.fixed_scale);
-        assert_eq!(restored.inference_ms, 1000);
+        assert_eq!(restored.interval_ms, 100);
     }
 }

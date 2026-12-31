@@ -1,22 +1,22 @@
 # SC7Vitals
 
-**Linux system monitoring for COSMIC.** By [SC7Labs](https://sc7labs.dev).
+**SC7Vitals — Linux system monitoring for COSMIC** · by [SC7Labs](https://sc7labs.dev)
 
 Watch CPU and GPU load, temperatures and fan speeds alongside your files. When a graph spikes, pause it to check which cores and processes were busy. Save the recording to revisit it later. The upper-right tile runs **COSMIC Files**. Double-click a document there to open it on your desktop.
 
 ## Install
 
-[Download SC7Vitals from GitHub Releases](https://github.com/SC7Labs/SC7Vitals/releases/tag/v1.0.1). Choose one package and [verify its checksum](DEPLOYMENT.md#install-one-copy).
+[Download SC7Vitals from GitHub Releases](https://github.com/SC7Labs/SC7Vitals/releases/tag/v1.0.2). Choose one package and [verify its checksum](DEPLOYMENT.md#install-one-copy).
 
 **Pop!_OS with COSMIC on x86-64**
 
-1. Download `sc7vitals_1.0.1_amd64.deb` from the 1.0.1 release.
+1. Download `sc7vitals_1.0.2_amd64.deb` from the 1.0.2 release.
 2. Double-click it in Files. In COSMIC Store, select **Install**, review the prompt and authenticate.
 3. Open **Applications** and search for **SC7Vitals**.
 
 **Install for your account only**
 
-Extract `SC7Vitals-1.0.1-x86_64-unknown-linux-gnu.tar.gz`. Open a terminal in the extracted folder and run `./install.sh` without sudo. Keep that folder for `./uninstall.sh`. Run `./install.sh --check` first if you want to check prerequisites.
+Extract `SC7Vitals-1.0.2-x86_64-unknown-linux-gnu.tar.gz`. Open a terminal in the extracted folder and run `./install.sh` without sudo. Keep that folder for `./uninstall.sh`. Run `./install.sh --check` first if you want to check prerequisites.
 
 The prebuilt packages target Pop!_OS 26.04 on x86-64 with glibc 2.39 or newer, GTK 3 and Wayland. The four-pane workspace requires a COSMIC Wayland session with stock COSMIC Files. SC7Vitals includes its own compositor, control client and clipboard bridge. A separate Sway installation is unnecessary.
 
@@ -104,7 +104,7 @@ Run under your normal Linux desktop account. The monitor and the per-user instal
 
 The default workspace shares selections with the host. To prevent sharing at launch, use `SC7_VITALS_NO_CLIPBOARD=1`. Disabling sharing cannot retract data copied earlier. Drag and drop remains available. The nested compositor is intended for trusted local use.
 
-Normal recordings and command-line output may reveal process IDs, names, timestamps, devices and any saved model or backend names. Screen masking via `--hide-pids` applies to the interface and rendered images. Redacted copies replace identifiers and use relative clocks, but numeric activity and capacities can still identify a machine or workload. Review data before sharing. Protect any redirected output and retain captures in trusted directories.
+Recordings and command-line output may reveal process IDs, names, timestamps and devices. Older recordings can also contain model and backend names. SC7Vitals ignores those fields during replay and omits them when you save a new copy. Screen masking via `--hide-pids` applies to the interface and rendered images. Redacted copies replace identifiers and use relative clocks, but numeric activity and capacities can still identify a machine or workload. Review data before sharing. Protect any redirected output and retain captures in trusted directories.
 
 ### Reporting a security issue
 

@@ -86,7 +86,7 @@ fn confirm(win: &ApplicationWindow, history: &History) -> bool {
         .zip(history.frames.front())
         .map_or(0, |(a, b)| a.elapsed_ms.saturating_sub(b.elapsed_ms));
     dialog.set_secondary_text(Some(&format!(
-        "{} samples  ·  {:.1} seconds\n\nReplaced with aliases\nProcess names and PIDs, devices, sensors, model and backend names. Clock times become relative.\n\nKept in the copy\nLoads, memory sizes, temperatures, rates and timing. These can still reveal hardware or activity.\n\nThe original stays unchanged. Bookmarks stay local.",
+        "{} samples  ·  {:.1} seconds\n\nReplaced with aliases\nProcess names and PIDs, device names and sensor labels. Clock times become relative.\n\nKept in the copy\nLoads, memory sizes, temperatures, rates and timing. These can still reveal hardware or activity.\n\nThe original stays unchanged. Bookmarks stay local.",
         history.frames.len(),span as f64/1000.)));
     dialog.add_button("Cancel", ResponseType::Cancel);
     dialog.add_button("Save redacted copy", ResponseType::Accept);

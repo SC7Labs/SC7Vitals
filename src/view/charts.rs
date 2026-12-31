@@ -1,68 +1,45 @@
 use super::*;
 use sc7_vitals::system::Disk;
 
-#[derive(Clone, Copy)]
-enum Schedule {
-    Panel(Refresh),
-    Inference,
+fn readings(h: &History, group: Refresh, start: u64, end: u64) -> impl Iterator<Item = &Frame> {
+    // Hovering near the start of a long recording must not walk every
+    // later frame for each core and sensor.
+    let limit = if h.last().is_some_and(|last| last.elapsed_ms > end) {
+        h.frames.partition_point(|f| f.elapsed_ms <= end)
+    } else {
+        h.frames.len()
+    };
+    h.frames
+        .range(..limit)
+        .rev()
+        .take_while(move |f| f.elapsed_ms >= start)
+        .filter(move |f| f.refresh.includes(group))
+        .map(AsRef::as_ref)
 }
 
 pub(super) fn panel_gap(h: &History, group: Refresh, end: u64) -> u64 {
-    Schedule::Panel(group).gap_limit(h, end)
-}
-
-impl Schedule {
-    fn sampled(self, f: &Frame) -> bool {
-        match self {
-            Self::Panel(group) => f.refresh.includes(group),
-            // Legacy recordings polled on every Other tick.
-            Self::Inference => {
-                f.refresh.includes(Refresh::Other) && f.inference.age_ms.unwrap_or(0) == 0
-            }
-        }
+    // During replay, estimate the recorded cadence of this group independently
+    // of the current refresh settings and the timestamps of the other group.
+    let mut readings = readings(h, group, 0, end);
+    let Some(mut prev) = readings.next() else {
+        return h.gap_limit_ms();
+    };
+    let mut intervals = [0; 9];
+    let mut n = 0;
+    for f in readings.take(intervals.len()) {
+        intervals[n] = prev.elapsed_ms.saturating_sub(f.elapsed_ms);
+        prev = f;
+        n += 1;
     }
-
-    fn readings(self, h: &History, start: u64, end: u64) -> impl Iterator<Item = &Frame> {
-        // Hovering near the start of a long recording must not walk every
-        // later frame for each core and sensor.
-        let limit = if h.last().is_some_and(|last| last.elapsed_ms > end) {
-            h.frames.partition_point(|f| f.elapsed_ms <= end)
-        } else {
-            h.frames.len()
-        };
-        h.frames
-            .range(..limit)
-            .rev()
-            .take_while(move |f| f.elapsed_ms >= start)
-            .filter(move |f| self.sampled(f))
-            .map(AsRef::as_ref)
+    if n == 0 {
+        return h.gap_limit_ms();
     }
-
-    fn gap_limit(self, h: &History, end: u64) -> u64 {
-        // Estimate the recording's actual poll cadence, including failed polls.
-        // The local settings may be different during replay. A 5 s minimum
-        // rounded up to a 2 s panel tick gives the longest regular wait, 6 s.
-        let mut readings = self.readings(h, 0, end);
-        let Some(mut prev) = readings.next() else {
-            return h.gap_limit_ms();
-        };
-        let mut intervals = [0; 9];
-        let mut n = 0;
-        for f in readings.take(intervals.len()) {
-            intervals[n] = prev.elapsed_ms.saturating_sub(f.elapsed_ms);
-            prev = f;
-            n += 1;
-        }
-        if n == 0 {
-            return h.gap_limit_ms();
-        }
-        intervals[..n].sort_unstable();
-        let period = intervals[(n - 1) / 2].clamp(50, 6000);
-        if period < 150 {
-            period * 2 + 25
-        } else {
-            period * 3 / 2 + 25
-        }
+    intervals[..n].sort_unstable();
+    let period = intervals[(n - 1) / 2].clamp(50, 6000);
+    if period < 150 {
+        period * 2 + 25
+    } else {
+        period * 3 / 2 + 25
     }
 }
 
@@ -78,8 +55,6 @@ pub(super) enum Metric {
     Pressure,
     Read,
     Write,
-    Prompt,
-    Decode,
     GBand,
     Busiest,
 }
@@ -89,17 +64,16 @@ pub(super) fn total(f: &Frame, key: fn(&Disk) -> Option<f64>) -> Option<f64> {
 }
 
 impl Metric {
-    fn schedule(self) -> Schedule {
+    fn group(self) -> Refresh {
         use Metric::*;
         match self {
-            Cpu | Gpu | Vram | Temp | Clock | GBand | Busiest => Schedule::Panel(Refresh::Main),
-            Ram | Busy | Pressure | Read | Write => Schedule::Panel(Refresh::Other),
-            Prompt | Decode => Schedule::Inference,
+            Cpu | Gpu | Vram | Temp | Clock | GBand | Busiest => Refresh::Main,
+            Ram | Busy | Pressure | Read | Write => Refresh::Other,
         }
     }
     pub(super) fn read(self, f: &Frame, id: &str) -> Option<f64> {
         use Metric::*;
-        if !self.schedule().sampled(f) {
+        if !f.refresh.includes(self.group()) {
             return None;
         }
         match self {
@@ -118,8 +92,6 @@ impl Metric {
             Pressure => f.system.memory.pressure_pct,
             Read => total(f, |d| d.read_bps).map(|x| x / 1048576.),
             Write => total(f, |d| d.write_bps).map(|x| x / 1048576.),
-            Prompt => f.inference.prompt_tps,
-            Decode => f.inference.generation_tps,
             GBand => f.gpu(id)?.memory_busy_pct,
             Busiest => f
                 .system
@@ -144,8 +116,6 @@ impl Metric {
             Pressure => ("Stalls", "%"),
             Read => ("Read", " MiB/s"),
             Write => ("Write", " MiB/s"),
-            Prompt => ("Prompt", " t/s"),
-            Decode => ("Generation", " t/s"),
             GBand => ("Memory busy", "%"),
             Busiest => ("Busiest core", "%"),
         }
@@ -157,21 +127,20 @@ impl Metric {
 struct Samples<'a> {
     main: Option<&'a Frame>,
     other: Option<&'a Frame>,
-    inference: Option<&'a Frame>,
 }
 
 impl<'a> Samples<'a> {
     fn at(h: &'a History, start: u64, target: u64) -> Self {
         let target = target.max(start);
         let split = h.frames.partition_point(|f| f.elapsed_ms <= target);
-        let nearest = |schedule: Schedule| {
+        let nearest = |group: Refresh| {
             let before = h
                 .frames
                 .range(..split)
                 .rev()
                 .take_while(|f| f.elapsed_ms >= start)
-                .find(|f| schedule.sampled(f));
-            let after = h.frames.range(split..).find(|f| schedule.sampled(f));
+                .find(|f| f.refresh.includes(group));
+            let after = h.frames.range(split..).find(|f| f.refresh.includes(group));
             before
                 .into_iter()
                 .chain(after)
@@ -179,17 +148,15 @@ impl<'a> Samples<'a> {
                 .map(AsRef::as_ref)
         };
         Self {
-            main: nearest(Schedule::Panel(Refresh::Main)),
-            other: nearest(Schedule::Panel(Refresh::Other)),
-            inference: nearest(Schedule::Inference),
+            main: nearest(Refresh::Main),
+            other: nearest(Refresh::Other),
         }
     }
 
     fn frame(&self, metric: Metric) -> Option<&'a Frame> {
-        match metric.schedule() {
-            Schedule::Panel(Refresh::Main) => self.main,
-            Schedule::Panel(_) => self.other,
-            Schedule::Inference => self.inference,
+        match metric.group() {
+            Refresh::Main => self.main,
+            Refresh::Other | Refresh::All => self.other,
         }
     }
 
@@ -281,7 +248,7 @@ fn segments(
 impl Paint<'_> {
     pub(super) fn readings(&self, group: Refresh) -> impl Iterator<Item = &Frame> {
         let (end, span) = self.span();
-        Schedule::Panel(group).readings(self.h, end.saturating_sub(span as u64), end)
+        readings(self.h, group, end.saturating_sub(span as u64), end)
     }
     pub(super) fn span(&self) -> (u64, f64) {
         let end = self.f.elapsed_ms;
@@ -292,7 +259,7 @@ impl Paint<'_> {
         )
     }
     pub(super) fn series(&self, r: Rect, metric: Metric, col: Color, max: f64, fill: bool) {
-        self.trace(metric.schedule(), r, col, max, fill, |f| {
+        self.curve_for(metric.group(), r, col, max, fill, |f| {
             metric.read(f, self.id)
         });
     }
@@ -315,22 +282,15 @@ impl Paint<'_> {
         fill: bool,
         read: impl Fn(&Frame) -> Option<f64>,
     ) {
-        self.trace(Schedule::Panel(group), r, col, max, fill, read);
-    }
-    fn trace(
-        &self,
-        schedule: Schedule,
-        r: Rect,
-        col: Color,
-        max: f64,
-        fill: bool,
-        read: impl Fn(&Frame) -> Option<f64>,
-    ) {
-        let (end, span) = self.span();
-        let values = schedule
-            .readings(self.h, end.saturating_sub(span as u64), end)
-            .map(|f| (f.elapsed_ms, read(f)));
-        self.trace_values(r, col, max, fill, schedule.gap_limit(self.h, end), values);
+        let values = self.readings(group).map(|f| (f.elapsed_ms, read(f)));
+        self.trace_values(
+            r,
+            col,
+            max,
+            fill,
+            panel_gap(self.h, group, self.f.elapsed_ms),
+            values,
+        );
     }
     pub(super) fn trace_values(
         &self,
@@ -411,10 +371,6 @@ impl Paint<'_> {
         use Metric::*;
         let p = self.p;
         let (title, metrics): (&str, &[(Metric, Color)]) = match self.focus {
-            Focus::Inference => (
-                "Inference throughput",
-                &[(Prompt, p.blue), (Decode, p.teal)],
-            ),
             Focus::Graphics => (
                 "GPU activity",
                 &[(Gpu, p.blue), (Vram, p.lilac), (GBand, p.teal)],
@@ -440,15 +396,9 @@ impl Paint<'_> {
             .filter(|&(x, y)| g.contains(x, y))
             .map(|(x, _)| end.saturating_sub(((g.x + g.w - x) / g.w * span).round() as u64));
         let start = end.saturating_sub(span as u64);
-        let mut selected = Samples::at(self.h, start, target.unwrap_or(end));
+        let selected = Samples::at(self.h, start, target.unwrap_or(end));
         let cursor = target.and_then(|t| selected.anchor(metrics, t));
         if let Some(frame) = cursor {
-            // A slow poll can be seconds away from the pointer. Compare
-            // system context at the marked inference timestamp. For mixed
-            // charts keep the same device samples as the visible dots.
-            if self.focus == Focus::Inference {
-                selected = Samples::at(self.h, start, frame.elapsed_ms);
-            }
             let event = self.h.events.iter().rev().find(|e| e.0 == frame.elapsed_ms);
             let context = event.map(|e| e.1.clone()).unwrap_or_else(|| {
                 let g = selected.main.and_then(|f| f.gpu(self.id));
@@ -494,17 +444,14 @@ impl Paint<'_> {
                 "Pinned".into()
             },
         );
-        let mut max = if matches!(self.focus, Focus::Storage | Focus::Inference) {
+        let mut max = if self.focus == Focus::Storage {
             1.
         } else {
             100.0_f64
         };
         for (i, &(m, col)) in metrics.iter().enumerate() {
             let (label, unit) = m.caption();
-            if matches!(
-                self.focus,
-                Focus::Storage | Focus::Inference | Focus::Processor
-            ) {
+            if matches!(self.focus, Focus::Storage | Focus::Processor) {
                 for a in self
                     .h
                     .frames
@@ -636,7 +583,6 @@ mod tests {
             f.system.cpu.usage_pct = Some(time as f64 / 20.);
             f.system.memory.used_bytes = Some(time);
             f.system.memory.total_bytes = Some(2000);
-            f.inference.prompt_tps = Some(8.);
             h.add(f);
         }
         h
@@ -650,13 +596,13 @@ mod tests {
         for m in [Cpu, Gpu, Vram, Temp, Clock, GBand, Busiest] {
             assert_eq!(selected.frame(m).unwrap().elapsed_ms, 600);
         }
-        for m in [Ram, Busy, Pressure, Read, Write, Prompt, Decode] {
+        for m in [Ram, Busy, Pressure, Read, Write] {
             assert_eq!(selected.frame(m).unwrap().elapsed_ms, 500);
         }
         assert_eq!(Cpu.read(selected.main.unwrap(), ""), Some(30.));
         assert_eq!(Ram.read(selected.other.unwrap(), ""), Some(25.));
         assert_eq!(Cpu.read(selected.other.unwrap(), ""), None);
-        assert_eq!(Prompt.read(selected.main.unwrap(), ""), None);
+        assert_eq!(Ram.read(selected.main.unwrap(), ""), None);
         let mixed = [(Cpu, 0), (Ram, 0)];
         assert_eq!(selected.anchor(&mixed, 515).unwrap().elapsed_ms, 500);
         assert_eq!(selected.anchor(&[(Gpu, 0)], 515).unwrap().elapsed_ms, 600);
@@ -670,80 +616,75 @@ mod tests {
         assert!(std::ptr::eq(start.main.unwrap(), start.other.unwrap()));
     }
 
-    fn inference_history(panel_ms: u64, poll_ms: u64) -> History {
+    fn split_history(panel_ms: u64, period: u64) -> History {
         let mut h = History::default();
-        for time in (0..=poll_ms * 6).step_by(panel_ms as usize) {
+        for time in (0..=period * 6).step_by(panel_ms as usize) {
+            let sampled = time.is_multiple_of(period);
             let mut f = Frame {
                 elapsed_ms: time,
+                refresh: if sampled { Refresh::All } else { Refresh::Main },
                 ..Default::default()
             };
-            let age = time % poll_ms;
-            f.inference.age_ms = Some(age);
-            // Held fields must be excluded from the scale, cursor and line.
-            f.inference.prompt_tps = Some(if age == 0 { time as f64 } else { 1e6 });
-            f.inference.generation_tps = (time != poll_ms * 2).then_some(time as f64);
+            // Held memory counters must not appear as new measurements.
+            f.system.memory.total_bytes = Some(100);
+            f.system.memory.used_bytes = Some(if sampled { time / period } else { 99 });
+            f.system.memory.pressure_pct = (time != period * 2).then_some((time / period) as f64);
             h.add(f);
         }
         h
     }
 
     #[test]
-    fn inference_cursor_snaps_to_actual_polls_including_failed_measurements() {
+    fn cursor_selects_slow_panel_even_when_a_reading_is_missing() {
         use Metric::*;
-        let h = inference_history(50, 1000);
+        let h = split_history(50, 1000);
         let selected = Samples::at(&h, 0, 1500);
         assert_eq!(selected.frame(Cpu).unwrap().elapsed_ms, 1500);
-        assert_eq!(selected.frame(Ram).unwrap().elapsed_ms, 1500);
-        assert_eq!(selected.frame(Prompt).unwrap().elapsed_ms, 1000);
+        assert_eq!(selected.frame(Ram).unwrap().elapsed_ms, 1000);
         assert_eq!(
-            selected.anchor(&[(Decode, 0)], 1500).unwrap().elapsed_ms,
+            selected.anchor(&[(Pressure, 0)], 1500).unwrap().elapsed_ms,
             1000
         );
-        assert_eq!(Prompt.read(selected.main.unwrap(), ""), None);
-        let failed = Samples::at(&h, 0, 1510).frame(Decode).unwrap();
+        assert_eq!(Ram.read(selected.main.unwrap(), ""), None);
+        let failed = Samples::at(&h, 0, 1510).frame(Pressure).unwrap();
         assert_eq!(failed.elapsed_ms, 2000);
-        assert_eq!(Decode.read(failed, ""), None);
-        assert_eq!(Prompt.read(failed, ""), Some(2000.));
+        assert_eq!(Pressure.read(failed, ""), None);
+        assert_eq!(Ram.read(failed, ""), Some(2.));
         assert_eq!(
-            Samples::at(&h, 1001, 1050)
-                .frame(Prompt)
-                .unwrap()
-                .elapsed_ms,
+            Samples::at(&h, 1001, 1050).frame(Ram).unwrap().elapsed_ms,
             2000
         );
     }
 
     #[test]
-    fn slow_inference_joins_actual_polls_and_breaks_on_missing_values() {
-        for (panel, period) in [(50, 500), (100, 1000), (50, 2000), (50, 5000), (2000, 6000)] {
-            let h = inference_history(panel, period);
-            let schedule = Schedule::Inference;
+    fn slow_memory_series_joins_samples_and_breaks_on_missing_values() {
+        for (panel, period) in [(50, 500), (100, 1000), (50, 2000), (50, 5000)] {
+            let h = split_history(panel, period);
             let end = 6 * period;
-            let gap = schedule.gap_limit(&h, end);
+            let gap = panel_gap(&h, Refresh::Other, end);
             assert!(gap > period && gap < period * 2);
             let paths = |metric: Metric, skip| {
                 let mut groups = Vec::new();
-                let points = schedule
-                    .readings(&h, 0, end)
+                let points = readings(&h, Refresh::Other, 0, end)
                     .filter(|f| f.elapsed_ms != skip)
                     .map(|f| {
                         let point = metric.read(f, "").map(|v| (f.elapsed_ms as f64, v));
                         (f.elapsed_ms, point)
                     });
                 segments(points, gap, |path| {
-                    groups.push(path.iter().map(|p| p.1 as u64 / period).collect::<Vec<_>>())
+                    groups.push(path.iter().map(|p| p.1 as u64).collect::<Vec<_>>())
                 });
                 groups
             };
-            assert_eq!(paths(Metric::Prompt, u64::MAX), [vec![6, 5, 4, 3, 2, 1, 0]]);
+            assert_eq!(paths(Metric::Ram, u64::MAX), [vec![6, 5, 4, 3, 2, 1, 0]]);
             // One metric was absent at poll 2, while the other was present.
             assert_eq!(
-                paths(Metric::Decode, u64::MAX),
+                paths(Metric::Pressure, u64::MAX),
                 [vec![6, 5, 4, 3], vec![1, 0]]
             );
             // A missed poll also splits the trace and preserves a lone point.
             assert_eq!(
-                paths(Metric::Decode, 4 * period),
+                paths(Metric::Pressure, 4 * period),
                 [vec![6, 5], vec![3], vec![1, 0]]
             );
         }

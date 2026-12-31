@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """External process probe for SC7Vitals. Never records the sampled payload."""
 import argparse
-import csv
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
-import random
 import re
 import resource
 import selectors
@@ -90,7 +88,7 @@ class Reference:
 
 def run(args, home):
     cli = args.mode == "sample"
-    cmd = [args.binary, "--source", "", "--interval", "1000", "--dark", "--size", args.size]
+    cmd = [args.binary, "--interval", "1000", "--dark", "--size", args.size]
     if cli:
         cmd += ["--sample", str(args.seconds + 1)]
     else:
@@ -215,42 +213,18 @@ def run(args, home):
     return {k: round(v, 3) if isinstance(v, float) else v for k, v in results.items()}
 
 
-def analyze(path):
-    """Analyze a separate, authorized benchmark's numeric AB/BA pairs."""
-    with path.open(newline="") as stream:
-        rows = list(csv.DictReader(stream))
-    if len(rows) < 10:
-        raise ValueError("Need at least ten independent pairs")
-    results = {"pairs": len(rows)}
-    for metric in ("prompt", "generation"):
-        baseline = [float(row[metric + "_off"]) for row in rows]
-        observed = [float(row[metric + "_on"]) for row in rows]
-        if not all(math.isfinite(n) and n > 0 for n in baseline + observed):
-            raise ValueError("Rates must be finite and positive")
-        loss = [100 * (1 - on / off) for off, on in zip(baseline, observed)]
-        rng = random.Random(7)
-        bootstrap = [statistics.mean(rng.choices(loss, k=len(rows))) for _ in range(2000)]
-        results[metric + "_mean_loss_pct"] = round(statistics.mean(loss), 3)
-        results[metric + "_upper95_pct"] = round(p95(bootstrap), 3)
-    return results
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, default=ROOT / "target/release/sc7-vitals")
     parser.add_argument("--mode", choices=["sample", "gui"], default="sample")
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--size", default="1480x840")
-    parser.add_argument("--pairs", type=Path, help="Analyze an existing paired throughput CSV instead")
     args = parser.parse_args()
-    if args.pairs:
-        result = analyze(args.pairs)
-    else:
-        if args.seconds < 10 or (args.mode == "sample" and args.seconds > 900):
-            parser.error("Require at least 10 seconds. Sample mode supports up to 900 seconds.")
-        args.digest = hashlib.sha256(args.binary.read_bytes()).hexdigest()
-        with tempfile.TemporaryDirectory(prefix="vitals-bench-") as home:
-            result = run(args, home)
+    if args.seconds < 10 or (args.mode == "sample" and args.seconds > 900):
+        parser.error("Require at least 10 seconds. Sample mode supports up to 900 seconds.")
+    args.digest = hashlib.sha256(args.binary.read_bytes()).hexdigest()
+    with tempfile.TemporaryDirectory(prefix="vitals-bench-") as home:
+        result = run(args, home)
     print(json.dumps(result, indent=2, allow_nan=False))
 
 

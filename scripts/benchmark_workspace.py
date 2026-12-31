@@ -36,7 +36,7 @@ def private_environment(tmp, size):
     (home / ".config/user-dirs.dirs").write_text('XDG_DOCUMENTS_DIR="$HOME/Documents"\n')
     folder = home / "SC7Vitals" / "Reference"
     folder.mkdir(parents=True)
-    for name in ("ARCHITECTURE", "GPU", "HARDWARE", "INFERENCE", "PERFORMANCE", "SYSTEM"):
+    for name in ("ARCHITECTURE", "GPU", "HARDWARE", "COOLING", "PERFORMANCE", "SYSTEM"):
         source = ROOT / "docs" / (name + ".md")
         dest = folder / (name.title() + ".md")
         if source.is_file():
@@ -143,7 +143,7 @@ def activity(roles):
                 switches = dict(re.findall(r"^(\w+_ctxt_switches):\s+(\d+)", status, re.M))
                 name = (task / "comm").read_text().strip()
                 identity = "main" if int(task.name) == pid else (
-                    name if name in {"vitals-cpu", "vitals-gpu", "vitals-thermal", "vitals-ai",
+                    name if name in {"vitals-cpu", "vitals-gpu", "vitals-thermal",
                                      "vitals-system", "nvml-pcie"} else "worker")
                 threads[(role, identity, task.name, born)] = (
                     cpu, int(switches["voluntary_ctxt_switches"]),
@@ -246,7 +246,7 @@ def report(samples, final_pss, paint, size, ready, digest, warmup):
 
 def measure(args, log, host, env, run):
     digest = hashlib.sha256(BINARY.read_bytes()).hexdigest()
-    cmd = [BINARY, "--source", "", "--hide-pids", "--dark", "--timings", "--range", str(args.history)]
+    cmd = [BINARY, "--hide-pids", "--dark", "--timings", "--range", str(args.history)]
     if args.interval:
         cmd += ["--interval", str(args.interval)]
     if args.economy:

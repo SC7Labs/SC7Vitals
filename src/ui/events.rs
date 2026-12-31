@@ -13,8 +13,6 @@ fn resource(event: &str) -> Focus {
         Focus::Graphics
     } else if event.starts_with("RAM") || event.starts_with("Memory") {
         Focus::Memory
-    } else if event.starts_with("Inference") || event.starts_with("Active sessions") {
-        Focus::Inference
     } else if event.contains("latency")
         || event.contains("SMART")
         || event.contains("temperature alarm")
@@ -147,7 +145,7 @@ mod tests {
             ("Memory stalls ≥ 5%", Focus::Memory),
             ("sda latency ≥ 50 ms", Focus::Storage),
             ("Thermal timeout", Focus::Auto),
-            ("Inference timeout", Focus::Inference),
+            ("GPU timeout", Focus::Graphics),
             ("Alerts cleared", Focus::Overview),
         ] {
             assert_eq!(resource(label), focus);

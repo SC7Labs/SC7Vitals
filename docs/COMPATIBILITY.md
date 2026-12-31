@@ -1,6 +1,6 @@
 # SC7Vitals compatibility
 
-**Linux system monitoring for COSMIC.** By [SC7Labs](https://sc7labs.dev).
+**SC7Vitals — Linux system monitoring for COSMIC** · by [SC7Labs](https://sc7labs.dev)
 
 ## Platform support
 
@@ -16,7 +16,7 @@ The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and 
 
 The [user guide](USER_GUIDE.md#read-the-lower-right-pane) explains how to read the per-core graphs and fan channels.
 
-The evidence below comes from **earlier preview builds**. It describes the devices and counters checked on a physical Linux system. Support on another machine depends on its kernel, firmware, drivers and permissions. These observations do not certify version 1.0.1 or guarantee a particular sampling rate.
+The evidence below comes from **earlier preview builds**. It describes the devices and counters checked on a physical Linux system. Support on another machine depends on its kernel, firmware, drivers and permissions. These observations do not certify version 1.0.2 or guarantee a particular sampling rate.
 
 | Component | Earlier observations | Limits |
 | --- | --- | --- |

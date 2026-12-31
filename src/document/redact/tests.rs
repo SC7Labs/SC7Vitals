@@ -95,15 +95,6 @@ fn fixture() -> Frame {
             name: LABEL.into(),
             temp_c: 41.,
         }],
-        inference: Inference {
-            status: LABEL.into(),
-            model: Some(LABEL.into()),
-            backend: Some(LABEL.into()),
-            quantization: Some(LABEL.into()),
-            age_ms: Some(50),
-            generation_tps: Some(55.5),
-            ..Inference::default()
-        },
     }
 }
 
@@ -124,7 +115,6 @@ fn redacted_export_is_private_replayable_and_independent_of_original() {
     second.refresh = Refresh::Main;
     second.elapsed_ms += 300;
     second.epoch_ms -= 600; // clock correction must not alter relative spacing
-    second.inference.status = "Connected".into();
     second.system.disks[0].health = Some("Thermal alarm".into());
     history.add(second);
 
@@ -166,10 +156,6 @@ fn redacted_export_is_private_replayable_and_independent_of_original() {
         (300, 300, Refresh::Main)
     );
     assert_eq!(a.delayed, ["GPU"]);
-    assert_eq!(a.inference.status, "Unavailable");
-    assert_eq!(b.inference.status, "Connected");
-    assert_eq!(a.inference.age_ms, Some(50));
-    assert_eq!(a.inference.generation_tps, Some(55.5));
     let s = &a.system;
     assert_eq!(s.cpu.cores[0].threads[0].mhz, Some(2300.));
     assert_eq!(s.cpu.ccd_c[0].1, 45.5);
@@ -225,7 +211,6 @@ fn aliases_follow_identity_across_reordering_and_restart_on_new_export() {
     next.gpus.reverse();
     next.sensors.reverse();
     next.system.processes.reverse();
-    next.inference.model = Some("another".into());
     let mut aliases = Aliases::default();
     let a = aliases.frame(&first, 0);
     let b = aliases.frame(&next, 0);
@@ -235,9 +220,6 @@ fn aliases_follow_identity_across_reordering_and_restart_on_new_export() {
     assert_ne!(a.sensors[0].name, b.sensors[0].name);
     assert_eq!(a.system.processes[0].name, b.system.processes[1].name);
     assert_ne!(a.system.processes[0].pid, b.system.processes[0].pid);
-    assert_eq!(a.inference.backend, b.inference.backend);
-    assert_ne!(a.inference.model, b.inference.model);
     let fresh = Aliases::default().frame(&next, 0);
-    assert_eq!(fresh.inference.model, a.inference.model);
     assert_eq!(fresh.gpus[0].id, a.gpus[0].id);
 }

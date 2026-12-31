@@ -16,29 +16,36 @@ The prebuilt package needs no compiler or GPU management utilities at runtime. V
 
 Choose **one** method. A per-user launcher takes precedence over a system launcher with the same name. Keep your previous package in case you need to roll back.
 
-Download a package and the matching `SHA256SUMS` from [SC7Vitals 1.0.1](https://github.com/SC7Labs/SC7Vitals/releases/tag/v1.0.1). Save both in a new folder. Open a terminal there and run the following check.
+Download a package and the matching `SHA256SUMS` from [SC7Vitals 1.0.2](https://github.com/SC7Labs/SC7Vitals/releases/tag/v1.0.2). Save both in a new folder. Open a terminal there and run the following check.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-Look for the exact package name followed by `OK`. Stop if the file is missing from the output or verification fails. A checksum verifies that the contents match the manifest. It cannot establish who created it.
+Look for the exact package name followed by `OK`. Stop if the file is missing from the output or verification fails. A checksum verifies that the contents match the manifest. Starting with 1.0.2, GitHub also signs a release attestation. If your GitHub CLI supports release verification, use the following commands to verify the tag and the exact file you downloaded. Substitute the archive name for the Debian filename when using the per-user package.
+
+```sh
+gh release verify v1.0.2 --repo SC7Labs/SC7Vitals
+gh release verify-asset v1.0.2 sc7vitals_1.0.2_amd64.deb --repo SC7Labs/SC7Vitals
+```
+
+The attestation binds the asset to the GitHub release. It does not establish how the binary was compiled.
 
 ### Pop!_OS package
 
-Double-click `sc7vitals_1.0.1_amd64.deb` in COSMIC Files. Choose **Install** in COSMIC Store and review the authorization prompt. The system may describe a local package as untrusted. Authenticate only if you trust the download and have verified the file.
+Double-click `sc7vitals_1.0.2_amd64.deb` in COSMIC Files. Choose **Install** in COSMIC Store and review the authorization prompt. The system may describe a local package as untrusted. Authenticate only if you trust the download and have verified the file.
 
 If Store cannot open the file, use APT from the download folder. Review any dependency changes before confirming.
 
 ```sh
-sudo apt install ./sc7vitals_1.0.1_amd64.deb
+sudo apt install ./sc7vitals_1.0.2_amd64.deb
 ```
 
 The Debian package is named `sc7vitals`. The command remains `sc7-vitals`. The package manager installs for all accounts and handles dependencies. The application runs as your regular user. The package provides `/usr/bin/sc7-vitals`, a private runtime under `/usr/lib/sc7-vitals/`, desktop integration and guides under `/usr/share/doc/sc7vitals/`. It has no maintainer scripts. Settings and login preferences belong to each account.
 
 ### Per-user archive
 
-Use `SC7Vitals-1.0.1-x86_64-unknown-linux-gnu.tar.gz` from the release assets. The source archive requires build tools. Extract it into a new folder using Files. Open a terminal in the extracted folder. These commands require no administrator privileges.
+Use `SC7Vitals-1.0.2-x86_64-unknown-linux-gnu.tar.gz` from the release assets. The source archive requires build tools. Extract it into a new folder using Files. Open a terminal in the extracted folder. These commands require no administrator privileges.
 
 ```sh
 ./install.sh --check
@@ -83,7 +90,9 @@ The installation honors `XDG_BIN_HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME`. C
 
 Save history and let any Files transfers finish before closing Vitals. Back up your settings first. When changing install methods, disable **Start at boot**, remove the old installation and then re-enable your preference in the replacement. The two methods share your profile.
 
-Upgrading from 1.0.0 to 1.0.1 with the same installation method keeps your startup preference and refresh interval, including 100 ms. To check both after the upgrade, press **Ctrl+,** in a monitoring pane.
+Upgrading from 1.0.0 or 1.0.1 to 1.0.2 with the same installation method keeps your startup preference and refresh interval, including 100 ms. To check both after the upgrade, press **Ctrl+,** in a monitoring pane.
+
+**Recording compatibility.** Keep the originals if you plan to roll back. Version 1.0.2 opens earlier recordings, but 1.0.0 and 1.0.1 require fields that new recordings omit.
 
 ### System package
 

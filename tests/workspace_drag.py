@@ -31,7 +31,7 @@ def pointer_client(temp, xml, env):
 
 
 def capture(app, env, folder, title, count):
-    subprocess.run([app, '--dashboard', '--source', '', '--sample', str(count), '--record', folder],
+    subprocess.run([app, '--dashboard', '--sample', str(count), '--record', folder],
                    env=env, check=True, timeout=15, stdout=subprocess.DEVNULL)
     file, = folder.glob('*.sc7vitals')
     assert len(json.loads(file.read_text())['frames']) == count

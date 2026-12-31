@@ -41,7 +41,7 @@ class ArchiveTests(unittest.TestCase):
                 self.assertNotIn(path.suffix, (".sc7vitals", ".pyc", ".log", ".jsonl", ".png", ".jpg"))
                 if path.parts[1] == "docs":
                     self.assertIn(path.name, ("DEPLOYMENT.md", "USER_GUIDE.md", "COMPATIBILITY.md",
-                                              "COMPOSITOR_BUILD.md", "INFERENCE.md"))
+                                              "COMPOSITOR_BUILD.md"))
                 self.assertEqual((entry.uid, entry.gid, entry.mtime), (0, 0, 0))
                 self.assertIn(entry.mode, (0o644, 0o755))
                 dest = self.temp / path
@@ -113,6 +113,19 @@ class ArchiveTests(unittest.TestCase):
             pattern = component["name"] + r" version (\d+\.\d+(?:\.\d+)?)"
             observed = re.search(pattern.encode(), (workspace / "sway").read_bytes())
             self.assertEqual(observed[1].decode(), component["version"])
+
+    def test_retired_source_is_ignored_without_disclosing_its_value(self):
+        package = self.unpack(HOST)
+        exe = package / "target/release/sc7-vitals"
+        env = {"HOME": str(self.temp), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+        value = "unused-legacy-source"
+        for flags in (["--source", value], ["--source=" + value], ["--source", ""]):
+            result = subprocess.run([exe, *flags, "--sample", "1"], env=env, check=True,
+                                    text=True, timeout=15, capture_output=True)
+            self.assertNotIn(value, result.stdout + result.stderr)
+            self.assertNotIn("inference", json.loads(result.stdout))
+            if flags[-1]:
+                self.assertIn("retired", result.stderr)
 
     def test_upgrade_failure_and_rollback_preserve_user_data_and_rack(self):
         original = self.unpack(HOST)
@@ -200,7 +213,8 @@ class ArchiveTests(unittest.TestCase):
         initial = settings.read_bytes()
         prefs = json.loads(initial)
         self.assertEqual(prefs["files_path"], str(home / "Files Δ"))
-        self.assertFalse(prefs["share_clipboard"] or prefs["endpoint"])
+        self.assertFalse(prefs["share_clipboard"])
+        self.assertNotIn("endpoint", prefs)
         self.assertNotIn("gpu_custom_command", prefs)
         self.assertNotEqual(prefs["interval_ms"], source["interval_ms"])
         self.assertEqual(settings.stat().st_mode & 0o777, 0o600)

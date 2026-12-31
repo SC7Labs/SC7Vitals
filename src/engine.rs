@@ -1,8 +1,7 @@
-//! A single sampling clock, isolated driver and runtime workers and bounded history.
+//! A single sampling clock, isolated hardware collectors and bounded history.
 use crate::{
     config::Focus,
     gpu::{self, Gpu},
-    inference::{self, Inference},
     system::{self, System},
 };
 use serde::{Deserialize, Serialize};
@@ -50,7 +49,6 @@ pub struct Frame {
     pub uptime_secs: Option<u64>,
     pub system: System,
     pub gpus: Vec<Gpu>,
-    pub inference: Inference,
     pub delayed: Vec<String>,
     #[serde(default)]
     pub sensors: Vec<crate::thermal::Sensor>,
@@ -152,13 +150,6 @@ impl Frame {
         }) {
             return Storage;
         }
-        let a = &self.inference;
-        if a.sessions.unwrap_or(0) > 0
-            || (a.sessions.is_none()
-                && (a.generation_tps.unwrap_or(0.) > 0. || a.prompt_tps.unwrap_or(0.) > 0.))
-        {
-            return Inference;
-        }
         if self
             .gpus
             .iter()
@@ -212,21 +203,13 @@ impl History {
         let fresh = match a {
             Focus::Processor | Focus::Graphics => sample.refresh.includes(Refresh::Main),
             Focus::Memory | Focus::Storage => sample.refresh.includes(Refresh::Other),
-            Focus::Inference => {
-                sample.refresh.includes(Refresh::Other) && sample.inference.age_ms.unwrap_or(0) == 0
-            }
             _ => true,
         };
         self.streak += usize::from(fresh);
         if self.focus == Focus::Auto {
             self.focus = Focus::Overview;
         }
-        let switch = if a == Focus::Inference {
-            fresh
-        } else {
-            self.streak >= 3 || !alerts.is_empty()
-        };
-        if self.focus != a && switch {
+        if self.focus != a && (self.streak >= 3 || !alerts.is_empty()) {
             self.focus = a;
             self.events.push_back((t, format!("{a:?} focus")));
         }
@@ -241,13 +224,6 @@ impl History {
                     alerts.join("  ·  ")
                 },
             ));
-        }
-        if let Some(prev) = last {
-            if prev.inference.sessions != sample.inference.sessions {
-                if let Some(n) = sample.inference.sessions {
-                    self.events.push_back((t, format!("Active sessions {n}")));
-                }
-            }
         }
         self.frames.push_back(Arc::new(sample));
         while self.frames.len() > MAX_FRAMES
@@ -354,28 +330,6 @@ pub use sampler::{Control, Sampler};
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn held_sessions_cannot_trigger_a_new_focus_event() {
-        let mut h = History::default();
-        let mut f = Frame::default();
-        f.inference.sessions = Some(1);
-        f.inference.age_ms = Some(0);
-        f.system.cpu.temp_c = Some(91.);
-        h.add(f.clone());
-        assert_eq!(h.focus, Focus::Processor);
-        f.system.cpu.temp_c = Some(65.);
-        for t in [50, 100, 150] {
-            f.elapsed_ms = t;
-            f.inference.age_ms = Some(t);
-            h.add(f.clone());
-        }
-        assert_eq!(h.focus, Focus::Processor);
-        f.elapsed_ms = 500;
-        f.inference.age_ms = Some(0);
-        h.add(f);
-        assert_eq!(h.focus, Focus::Inference);
-        assert_eq!(h.events.back().unwrap().0, 500);
-    }
     #[test]
     fn held_readings_do_not_count_toward_sustained_cpu_load() {
         let mut h = History::default();

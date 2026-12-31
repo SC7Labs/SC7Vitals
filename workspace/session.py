@@ -221,8 +221,8 @@ class Workspace:
         self.notify(b'system')
         self.wait_view(self.client.pid, 'SC7Vitals System')
         self.ipc_call(f'[con_id={files}] focus; split v')
-        self.notify(b'inference')
-        self.bottom = self.wait_view(self.client.pid, 'SC7Vitals Inference')
+        self.notify(b'resources')
+        self.bottom = self.wait_view(self.client.pid, 'SC7Vitals Resources')
         # Sway divides the space remaining after gaps exactly in half.
         self.ipc_call(f'[con_id={top}] focus')
         self.notify(b'ready')

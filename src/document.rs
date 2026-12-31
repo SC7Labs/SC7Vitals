@@ -1,5 +1,5 @@
 //! Local COSMIC Files interchange. The format contains just normalized data.
-//! A document cannot select an endpoint, open a path or change preferences.
+//! A document cannot open a path or change preferences.
 mod redact;
 pub use redact::is_redacted;
 
@@ -211,7 +211,7 @@ fn read_history<'de, D: Deserializer<'de>>(input: D) -> Result<History, D::Error
         fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<History, A::Error> {
             let mut history = History::default();
             let mut count = 0;
-            while let Some(f) = seq.next_element::<Frame>()? {
+            while let Some(mut f) = seq.next_element::<Frame>()? {
                 count += 1;
                 if count > MAX_FRAMES
                     || history
@@ -237,6 +237,9 @@ fn read_history<'de, D: Deserializer<'de>>(input: D) -> Result<History, D::Error
                 {
                     return Err(A::Error::custom("Invalid capture frame"));
                 }
+                // Old recordings can have a fifth collector. Its fields are
+                // ignored by serde. Drop its timeout before rebuilding events.
+                f.delayed.retain(|name| name != "Inference");
                 history.add(f);
             }
             if count == 0 {
@@ -320,6 +323,37 @@ mod tests {
     }
 
     #[test]
+    fn legacy_recording_keeps_hardware_and_discards_retired_metadata() {
+        let mut frame = serde_json::to_value(Frame::default()).unwrap();
+        frame["system"]["cpu"]["temp_c"] = 63.5.into();
+        frame["inference"] = serde_json::json!({
+            "status": "Connected", "model": "legacy-private-label", "sessions": 3,
+            "generation_tps": 15.0, "backend": "legacy-private-backend",
+        });
+        frame["delayed"] = serde_json::json!(["GPU", "Inference"]);
+        let doc = serde_json::json!({"sc7vitals":1, "frames":[frame]});
+        let history = decode(doc.to_string().as_bytes()).unwrap();
+        let sample = history.last().unwrap();
+        assert_eq!(sample.system.cpu.temp_c, Some(63.5));
+        assert_eq!(sample.alerts(), ["GPU timeout"]);
+        assert!(history
+            .events
+            .iter()
+            .all(|(_, label)| !label.contains("Inference")));
+
+        let dir = std::env::temp_dir().join(format!("sc7-legacy-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        for path in [save(&dir, &history, 30), save_redacted(&dir, &history, 30)] {
+            let encoded = fs::read_to_string(path.unwrap()).unwrap();
+            assert!(!encoded.contains("legacy-private"));
+            assert!(!encoded.contains("inference"));
+            let replay = decode(encoded.as_bytes()).unwrap();
+            assert_eq!(replay.last().unwrap().system.cpu.temp_c, Some(63.5));
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn v1_defaults_and_delayed_collectors() {
         let mut legacy = serde_json::to_value(Frame::default()).unwrap();
         assert!(legacy.get("refresh").is_none());
@@ -336,7 +370,10 @@ mod tests {
         assert!(old.frames[0].system.processes.is_empty());
         doc["frames"][0]["delayed"] =
             serde_json::json!(["CPU", "GPU", "System", "Thermal", "Inference"]);
-        assert_eq!(read(&doc).unwrap().frames[0].delayed.len(), 5);
+        assert_eq!(
+            read(&doc).unwrap().frames[0].delayed,
+            ["CPU", "GPU", "System", "Thermal"]
+        );
         doc["frames"][0]["delayed"]
             .as_array_mut()
             .unwrap()

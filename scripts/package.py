@@ -23,7 +23,7 @@ TARGET = subprocess.check_output(["rustc", "-vV"], text=True).split("host: ")[1]
 APP = "target/release/sc7-vitals"
 CORE = (
     "LICENSE", "VERSION", "RELEASE_NOTES.md", "install.sh", "uninstall.sh",
-    "docs/DEPLOYMENT.md", "docs/COMPATIBILITY.md", "docs/USER_GUIDE.md", "docs/INFERENCE.md",
+    "docs/DEPLOYMENT.md", "docs/COMPATIBILITY.md", "docs/USER_GUIDE.md",
     "desktop/dev.sc7labs.vitals.desktop", "desktop/dev.sc7labs.vitals.xml",
     "desktop/dev.sc7labs.vitals.metainfo.xml", "scripts/doctor.py",
     "assets/icons/dev.sc7labs.vitals.svg",
@@ -40,11 +40,11 @@ SOURCE = (
     "workspace/patches/sway-runpath.patch", "workspace/patches/sway-sc7labs-rack.patch",
     "workspace/patches/wlroots-sc7labs-rack.patch",
     "workspace/bridge/sc7_clipboard_bridge.c", "workspace/bridge/wlr-data-control-unstable-v1.xml",
-    "scripts/benchmark.py", "scripts/benchmark_decoder.py", "scripts/benchmark_nvml.c",
+    "scripts/benchmark.py", "scripts/benchmark_nvml.c",
     "scripts/benchmark_wayland.sh", "scripts/benchmark_workspace.py", "scripts/package.py",
     "scripts/release.sh", "tests/collector_cost.rs", "tests/history_retention.rs",
-    "tests/cosmic_files_parity_tests.sh", "tests/inference_ui.py", "tests/install_launcher_tests.py",
-    "tests/llama_runtime.py", "tests/login.py", "tests/package_tests.py", "tests/private_pointer.c",
+    "tests/cosmic_files_parity_tests.sh", "tests/install_launcher_tests.py",
+    "tests/login.py", "tests/package_tests.py", "tests/private_pointer.c",
     "tests/window_tests.py", "tests/workspace.py", "tests/workspace_documents.py",
     "tests/workspace_drag.py", "tests/upgrade_rollback.py", "tests/doctor_tests.py",
     "tests/source_build_tests.py", "tests/deb_tests.py", "scripts/build_deb.py", "scripts/stage_release.py",

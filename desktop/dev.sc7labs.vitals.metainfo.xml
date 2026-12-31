@@ -20,6 +20,9 @@
   <categories><category>System</category><category>Monitor</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.2" date="2026-12-31" type="stable">
+      <description><p>SC7Vitals now collects only system and hardware readings. Older recordings still open, and the desktop keeps its existing refresh interval, startup preference and Files folder.</p></description>
+    </release>
     <release version="1.0.1" date="2026-12-31" type="stable">
       <description><p>Settings and the focus menu now concentrate on Linux hardware monitoring. The overview shows system readings and events. Existing refresh, login and Files preferences are preserved.</p></description>
     </release>

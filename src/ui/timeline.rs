@@ -20,7 +20,7 @@ pub(super) struct Navigation {
 }
 
 fn marker_file(path: &Path, h: &History) -> Option<String> {
-    // Local lookup key only. Never persist the original path or model details.
+    // Local lookup key only. Never persist the original path.
     let first = h.frames.front()?;
     let last = h.last()?;
     let name = path.file_name()?.as_encoded_bytes();

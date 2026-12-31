@@ -50,7 +50,7 @@ def stage_archive(dist, stage, target):
         **{DOC / name: name for name in (
             "COPYRIGHT-library.html", "THIRD_PARTY_NOTICES.txt", "README.md", "SECURITY.md",
             "DEPENDENCIES.json", "RELEASE_NOTES.md", "docs/USER_GUIDE.md", "docs/DEPLOYMENT.md",
-            "docs/INFERENCE.md", "docs/COMPOSITOR_BUILD.md", "docs/COMPATIBILITY.md")},
+            "docs/COMPOSITOR_BUILD.md", "docs/COMPATIBILITY.md")},
     }
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
         def read(relative):
@@ -125,7 +125,7 @@ Installed-Size: {size}
 Depends: {depends}
 Conflicts: sc7-vitals
 Replaces: sc7-vitals
-Description: SC7Vitals Linux hardware monitor for COSMIC
+Description: SC7Vitals Linux system monitoring for COSMIC by SC7Labs
  Track per-core CPU load, GPU activity, temperatures and fan speeds.
  Inspect processes, memory and storage alongside COSMIC Files on Wayland.
 """)

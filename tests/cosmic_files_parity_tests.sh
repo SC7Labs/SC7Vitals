@@ -67,7 +67,7 @@ for part in workspace/* target/workspace/*; do
     cmp "$part" "$data/sc7-vitals/workspace/${part##*/}"
 done
 desktop-file-validate "$desktop"
-"$app" --dashboard --source '' --sample 2 --record "$docs" > "$HOME/frames.jsonl"
+"$app" --dashboard --sample 2 --record "$docs" > "$HOME/frames.jsonl"
 captures=("$docs"/*.sc7vitals)
 [[ ${#captures[@]} == 1 && -s ${captures[0]} ]]
 file="$docs/Cold start Δ #1 50% & clocks.sc7vitals"
@@ -87,7 +87,7 @@ data = json.loads(capture.read_text())
 frames = list(map(json.loads, stream.read_text().splitlines()))
 assert data == {"sc7vitals": 1, "frames": frames}
 assert len(frames) == 2 and frames[1]["elapsed_ms"] > frames[0]["elapsed_ms"]
-assert all(frame["inference"]["status"] == "Off" for frame in frames)
+assert all("inference" not in frame for frame in frames)
 PY
 "$app" --dashboard "$file" --render "$HOME/source.png" --dark
 "$app" --dashboard "$HOME/Copy.sc7vitals" --render "$HOME/copy.png" --dark
@@ -98,7 +98,7 @@ if "$app" --dashboard "$file" --render "$HOME/copy.png" 2>/dev/null; then exit 1
 if [[ -n $2 ]]; then
     # Only this optional test uses Sway. Its virtual output has no host socket.
     ulimit -c 0
-    "$app" --dashboard --source '' --sample 1 --record "$HOME/incoming" >/dev/null
+    "$app" --dashboard --sample 1 --record "$HOME/incoming" >/dev/null
     other=("$HOME/incoming"/*.sc7vitals)
     export GDK_BACKEND=wayland WLR_BACKENDS=headless WLR_RENDERER=pixman
     export WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1

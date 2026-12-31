@@ -75,7 +75,7 @@ fn run() -> Result<()> {
             }
             "--help" | "-h" => {
                 println!(
-                    "SC7Vitals [FILE.sc7vitals] [--source SOURCE] [--light | --dark]
+                    "SC7Vitals [FILE.sc7vitals] [--light | --dark]
   --workspace       Four panes including real COSMIC Files (default on COSMIC)
   --settings        Show preferences, including the Files startup folder
   --status / --stop Check or close this user's primary workspace only
@@ -87,7 +87,6 @@ fn run() -> Result<()> {
   --autostart MODE  Start at desktop login (on, off or status). Use alone.
   --sample N        Print N live frames as JSON Lines (1 to {MAX_CLI_FRAMES})
   --record DIR      Also save a new private capture after sampling
-  --source SOURCE   Legacy input for sampling and rendering only. Off by default.
   --interval MS     50, 100, 300, 500, 1000, 2000 or 5000 ms
                     GUI default 300 ms main graphs / 500 ms other panels
                     CLI default 1000 ms per complete sample
@@ -116,9 +115,21 @@ fn run() -> Result<()> {
             "--dashboard" => workspace = false,
             "--workspace" => workspace = true,
             "--source" => {
-                p.endpoint = next()?;
-                if !sc7_vitals::inference::valid_endpoint(&p.endpoint) {
-                    return Err("Invalid local source".into());
+                let value = next().map_err(|_| "--source was retired. Remove this option.")?;
+                if value.starts_with("--") {
+                    return Err("--source was retired. Remove this option.".into());
+                }
+                if !value.is_empty() && !ui::inside_workspace() {
+                    eprintln!(
+                        "SC7Vitals: --source is retired and ignored. Remove it from your command."
+                    );
+                }
+            }
+            _ if arg.starts_with("--source=") => {
+                if !ui::inside_workspace() {
+                    eprintln!(
+                        "SC7Vitals: --source is retired and ignored. Remove it from your command."
+                    );
                 }
             }
             "--interval" => {
@@ -175,11 +186,7 @@ fn run() -> Result<()> {
         } else {
             1000
         };
-        let mut sampler = Sampler::with_inventory(
-            p.endpoint.clone(),
-            interval,
-            if p.economy { 1000 } else { 0 },
-        );
+        let mut sampler = Sampler::with_inventory(interval, if p.economy { 1000 } else { 0 });
         let mut tick = Instant::now();
         for i in 0..count.unwrap_or(2) {
             if i > 0 {
