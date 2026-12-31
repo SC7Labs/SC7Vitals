@@ -160,7 +160,7 @@ class WindowTest:
         doc = json.loads(path.read_text())
         assert doc["sc7vitals"] == 1
         frames = doc["frames"]
-        assert frames and frames[-1]["inference"]["status"] == "Off"
+        assert frames and "system" in frames[-1]
         return frames
 
     def bookmarks(self):
@@ -405,17 +405,21 @@ class WindowTest:
         self.key(settings, "Alt_L", "f")  # fixed graph scale
         self.key(settings, "Alt_L", "c")  # clipboard sharing
         self.key(settings, "Alt_L", "b")
-        self.key(settings, "Tab")  # local inference source (leave disabled)
-        self.key(settings, "Tab")  # AI polling minimum
-        self.key(settings, "End")
+        self.key(settings, "Tab")  # Files folder and resource use
+        self.key(settings, "space")  # expand
+        self.key(settings, "Tab")  # Files folder
+        for key in ("slash", "t", "m", "p"):
+            self.key(settings, key)
+        self.key(settings, "Tab")  # Economy
+        self.key(settings, "space")
         self.apply_settings(settings)
         prefs = json.loads(config.read_text())
-        assert prefs["theme"] == "Light" and not prefs["endpoint"], prefs
+        assert prefs["theme"] == "Light", prefs
         assert prefs["interval_ms"] == 2000 and prefs["hidden"] == ["Processor"], prefs
         assert prefs["fixed_scale"] and not prefs["share_clipboard"], prefs
-        assert prefs["inference_ms"] == 5000, prefs
+        assert prefs["files_path"] == "/tmp" and prefs["economy"], prefs
         print("Applied light appearance, two-second sampling and a hidden panel.")
-        print("Applied fixed graphs, disabled desktop clipboard sharing and set a five-second AI minimum.")
+        print("Applied fixed graphs, disabled clipboard sharing, selected the Files folder and enabled Economy.")
         assert startup.is_file()
         subprocess.run(["desktop-file-validate", startup], check=True)
         assert f'Exec="{BINARY}"\n' in startup.read_text()
@@ -456,7 +460,7 @@ def exercise():
         raise RuntimeError("Run tests/window_tests.py via its isolated entry point")
     log = Path.home() / "window.log"
     with log.open("w") as stream:
-        app = subprocess.Popen([BINARY, "--source", "", "--timings", "--quit-after", "60"],
+        app = subprocess.Popen([BINARY, "--timings", "--quit-after", "60"],
                                stderr=stream, stdout=subprocess.DEVNULL)
         try:
             suite = WindowTest(app, log)
@@ -468,7 +472,10 @@ def exercise():
                 suite.key(main, "Control_L", "comma")
                 dialog = suite.find("Settings")
                 geometry = dialog.get_geometry()
-                assert 700 < geometry.width < 3440 and 900 < geometry.height < 1800
+                # The compact dialog has no source controls. Leave room on screen
+                # for the window frame even when the display is scaled.
+                assert 700 < geometry.width < 3440 and 700 < geometry.height < 1800, (
+                    geometry.width, geometry.height)
                 suite.dismiss(dialog)
                 suite.key(main, "Control_L", "i")
                 suite.dismiss(suite.find("Sample details"))

@@ -23,7 +23,7 @@ TARGET = subprocess.check_output(["rustc", "-vV"], text=True).split("host: ")[1]
 APP = "target/release/sc7-vitals"
 CORE = (
     "LICENSE", "VERSION", "RELEASE_NOTES.md", "install.sh", "uninstall.sh",
-    "docs/DEPLOYMENT.md", "docs/COMPATIBILITY.md", "docs/USER_GUIDE.md",
+    "docs/DEPLOYMENT.md", "docs/COMPATIBILITY.md", "docs/USER_GUIDE.md", "docs/INFERENCE.md",
     "desktop/dev.sc7labs.vitals.desktop", "desktop/dev.sc7labs.vitals.xml",
     "desktop/dev.sc7labs.vitals.metainfo.xml", "scripts/doctor.py",
     "assets/icons/dev.sc7labs.vitals.svg",
@@ -119,7 +119,6 @@ def product_docs(guide):
     return {
         "README.md": overview,
         "SECURITY.md": b"# SC7Vitals security and privacy\n" + policy[1],
-        "docs/INFERENCE.md": b"# Inference\n\nSee [Local inference](USER_GUIDE.md#local-inference).\n",
         "docs/COMPOSITOR_BUILD.md": b"# Workspace build\n\nSee [Build from source](DEPLOYMENT.md#build-from-source).\n",
     }
 

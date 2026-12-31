@@ -126,8 +126,8 @@ Depends: {depends}
 Conflicts: sc7-vitals
 Replaces: sc7-vitals
 Description: SC7Vitals Linux hardware monitor for COSMIC
- Monitor processor and graphics activity, temperatures, memory, storage
- and local AI workloads alongside COSMIC Files on a Wayland desktop.
+ Track per-core CPU load, GPU activity, temperatures and fan speeds.
+ Inspect processes, memory and storage alongside COSMIC Files on Wayland.
 """)
         control.chmod(0o644)
         for directory in (stage, *stage.rglob("*")):

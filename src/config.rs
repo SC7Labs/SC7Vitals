@@ -34,25 +34,22 @@ pub enum Focus {
     Cooling,
 }
 
-pub const FOCUSES: [Focus; 7] = [
+pub const FOCUSES: [Focus; 6] = [
     Focus::Auto,
     Focus::Overview,
     Focus::Processor,
     Focus::Graphics,
     Focus::Memory,
     Focus::Storage,
-    Focus::Inference,
 ];
-pub const PANELS: [Focus; 5] = [
+pub const PANELS: [Focus; 4] = [
     Focus::Processor,
     Focus::Graphics,
     Focus::Memory,
     Focus::Storage,
-    Focus::Inference,
 ];
 pub const DEFAULT_INTERVAL_MS: u64 = 300;
 pub const INTERVALS: [u64; 7] = [50, 100, 300, 500, 1000, 2000, 5000];
-pub const AI_INTERVALS: [u64; 5] = [0, 500, 1000, 2000, 5000];
 pub const RANGES: [u64; 4] = [30, 60, 300, 900];
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -166,9 +163,11 @@ impl Preferences {
         if !valid_folder(&p.files_path) {
             p.files_path.clear();
         }
-        if !AI_INTERVALS.contains(&p.inference_ms) {
-            p.inference_ms = 0;
-        }
+        // A pre-1.0.1 profile must never silently resume polling. Only an
+        // explicit --source for this invocation can supply a legacy endpoint.
+        p.endpoint.clear();
+        p.inference_ms = 0;
+        p.hidden.retain(|panel| PANELS.contains(panel));
         if !RANGES.contains(&p.history_secs) {
             p.history_secs = 60;
         }
@@ -177,6 +176,15 @@ impl Preferences {
         }
         p
     }
+    pub fn prepare_dashboard(&mut self) {
+        // Retain explicit legacy rendering for offscreen recording tools.
+        if !FOCUSES.contains(&self.focus) {
+            self.focus = Focus::Auto;
+        }
+        self.endpoint.clear();
+        self.inference_ms = 0;
+    }
+
     pub fn save(&self) -> io::Result<()> {
         self.save_in(&base())
     }
@@ -353,6 +361,31 @@ mod preference_tests {
         ] {
             assert!(p.merge_rack(bad.as_bytes()).is_err());
         }
+    }
+
+    #[test]
+    fn retired_source_stays_off_and_existing_desktop_preferences_survive() {
+        let dir = env::temp_dir().join(format!("sc7-hardware-profile-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let profile = dir.join("sc7-vitals");
+        fs::create_dir(&profile).unwrap();
+        let path = profile.join("settings.json");
+        let old = br#"{"endpoint":"lad","inference_ms":500,"focus":"Inference","interval_ms":100,
+                     "hidden":["Memory","Inference"],"files_path":"/data","share_clipboard":false}"#;
+        fs::write(&path, old).unwrap();
+        let mut p = Preferences::load_from(&dir);
+        assert!(p.endpoint.is_empty());
+        assert_eq!(p.inference_ms, 0);
+        p.prepare_dashboard();
+        assert_eq!(p.focus, Focus::Auto);
+        assert!(!FOCUSES.contains(&Focus::Inference));
+        assert!(!PANELS.contains(&Focus::Inference));
+        assert_eq!(p.hidden, [Focus::Memory]);
+        assert_eq!(p.interval_ms, 100);
+        assert_eq!(p.files_path, "/data");
+        assert!(!p.share_clipboard);
+        assert_eq!(fs::read(path).unwrap(), old);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

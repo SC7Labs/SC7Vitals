@@ -81,13 +81,13 @@ fn run() -> Result<()> {
   --status / --stop Check or close this user's primary workspace only
   --new-window      Start a separate, unregistered workspace
   --import-rack     Import Files path and clipboard into a new profile only
-  --economy         GUI 500 ms secondary panels, 1 s AI and inventory minimum\n                    Keep only selected live range. CLI slows inventory only.
+  --economy         GUI 500 ms secondary panels, 1 s inventory minimum\n                    Keep only selected live range. CLI slows inventory only.
   --idle-sampling   Drop to 1 Hz after 60 s without dashboard input
   --dashboard       Telemetry-only window without a nested session
   --autostart MODE  Start at desktop login (on, off or status). Use alone.
   --sample N        Print N live frames as JSON Lines (1 to {MAX_CLI_FRAMES})
   --record DIR      Also save a new private capture after sampling
-  --source SOURCE   Empty to disable, absolute metrics file or loopback URL
+  --source SOURCE   Legacy input for sampling and rendering only. Off by default.
   --interval MS     50, 100, 300, 500, 1000, 2000 or 5000 ms
                     GUI default 300 ms main graphs / 500 ms other panels
                     CLI default 1000 ms per complete sample
