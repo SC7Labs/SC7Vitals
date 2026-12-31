@@ -13,6 +13,6 @@ about: A metric, document or window behaves unexpectedly in SC7Vitals
 - Version or commit
 - Linux distribution, kernel, desktop, session type and display scale
 - Hardware and driver versions relevant to the problem
-- Collector or aggregate source type, if applicable
+- Affected hardware counter, if applicable
 
 **Independent measurement and time interval, where applicable**

@@ -167,7 +167,7 @@ def run(tmp, build):
         child([pointer, str(server.pid), 'seat'])
         time.sleep(.35)
         session = child([ROOT / 'target/release/sc7-vitals', '--workspace', '--hide-pids',
-                         '--source', '', '--interval', '5000'])
+                         '--interval', '5000'])
         inner = dict(env, WAYLAND_DISPLAY=str(socket('sc7-vitals-*/wayland-*')),
                      SWAYSOCK=str(socket('sc7-vitals-*/sway-ipc*')))
         poll(lambda: len(views(inner)) == 4, 'four panes')

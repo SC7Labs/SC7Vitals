@@ -127,7 +127,7 @@ def check_grid(surface):
     assert Path(f"/proc/{f['pid']}/exe").resolve() == Path('/usr/bin/cosmic-files').resolve()
     assert all(v['shell'] == 'xdg_shell' and not v['type'].startswith('floating') for v in surface)
     positions = {v['name']:v['rect'] for v in rest}
-    a, b, c = (positions['SC7Vitals' + suffix] for suffix in ['', ' System', ' Inference'])
+    a, b, c = (positions['SC7Vitals' + suffix] for suffix in ['', ' System', ' Resources'])
     d = f['rect']
     print('Pane geometry',a,b,c,d)
     assert a['x'] == b['x'] < d['x'] == c['x']
@@ -175,7 +175,7 @@ def test(args, tmp):
         with cfg.open('a') as out:
             out.write(f'for_window [title="^{PROBE_TITLE}$"] floating enable\n')
     else:
-        for name in ['ARCHITECTURE', 'GPU', 'HARDWARE', 'INFERENCE', 'PERFORMANCE', 'SYSTEM']:
+        for name in ['ARCHITECTURE', 'GPU', 'HARDWARE', 'COOLING', 'PERFORMANCE', 'SYSTEM']:
             source = ROOT / 'docs' / (name + '.md')
             dest = folder / (name.title() + '.md')
             if source.is_file():
@@ -224,7 +224,7 @@ def test(args, tmp):
     try:
         child(['sway','-c',cfg], env=env, stderr=subprocess.DEVNULL)
         env.update(WAYLAND_DISPLAY=Path(sock(run,'wayland-*')).name, SWAYSOCK=sock(run,'sway-ipc*'))
-        cmd = [args.binary.resolve(), '--source', '', '--hide-pids', '--light' if args.light else '--dark']
+        cmd = [args.binary.resolve(), '--hide-pids', '--light' if args.light else '--dark']
         if args.replay:
             cmd += [args.replay.resolve()]
         app = child(cmd,env=env)
@@ -302,7 +302,7 @@ def test(args, tmp):
         if args.session_controls:
             # The lower-right surface keeps its original supervisor title.
             # Its last card in the default hardware layout is Cooling.
-            command(nested, '[title="^SC7Vitals Inference$"] focus')
+            command(nested, '[title="^SC7Vitals Resources$"] focus')
             key(nested, '-M', 'shift', '-k', 'F6', '-m', 'shift')
             key(nested, '-k', 'Return')
             poll(lambda: any('Sample details' in v['name'] and v['focused']
@@ -318,7 +318,7 @@ def test(args, tmp):
         command(nested,'[title="^Capture saved$"] kill')
         time.sleep(.25)
         check_grid(views(nested))
-        command(nested,'[title="^SC7Vitals Inference$"] focus')
+        command(nested,'[title="^SC7Vitals Resources$"] focus')
         ctrl(nested, 'f')
         poll(lambda: any(n['id'] == f['id'] and n['focused'] for n in views(nested)), 'Files focus')
         if args.host_open:

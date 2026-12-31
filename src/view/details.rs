@@ -21,7 +21,6 @@ pub fn report(h: &History, select: Focus, p: &Preferences) -> String {
     let mut s = String::new();
     let sys = &f.system;
     let c = &sys.cpu;
-    let a = &f.inference;
     let all = select == Focus::Overview;
     let _ = writeln!(
         s,
@@ -137,55 +136,7 @@ pub fn report(h: &History, select: Focus, p: &Preferences) -> String {
         }
         s.push('\n');
     }
-    if select == Focus::Inference {
-        let _=writeln!(s,"LEGACY SOURCE    {}    {}\nModel ID      {}\nPrompt        {} tokens    {}\nGeneration    {} tokens    {}\nTTFT          {}    Sessions {}    Queued {}\nContext       {}    KV cache {}\nGPU layers    {} / {}    Resident {}    Weights {}\n",
-            a.status,a.backend.as_deref().unwrap_or("—"),a.model.as_deref().unwrap_or("—"),
-            num(a.prompt_tokens),fmt(a.prompt_tps,2,if a.prompt_derived{" t/s derived"}else{" t/s reported"}),
-            num(a.generated_tokens),fmt(a.generation_tps,2,if a.generation_derived{" t/s derived"}else{" t/s reported"}),
-            fmt(a.ttft_ms,1," ms"),num(a.sessions),num(a.queued),fmt(a.context_pct,2,if a.context_derived{"% derived"}else{"%"}),fmt(a.kv_cache_pct,2,if a.kv_cache_derived {"% derived"}else{"%"}),
-            num(a.gpu_layers),num(a.total_layers),fmt(gib(a.model_bytes),2," GiB"),fmt(gib(a.weights_bytes),2," GiB"));
-        let _ = writeln!(
-            s,
-            "Quantization {}    Model RAM {}    VRAM {}\nMean TTFT {}    Server lifetime",
-            a.quantization.as_deref().unwrap_or("—"),
-            fmt(gib(a.model_ram_bytes), 2, " GiB"),
-            fmt(gib(a.model_vram_bytes), 2, " GiB"),
-            fmt(a.mean_ttft_ms, 1, " ms")
-        );
-        let _ = writeln!(
-            s,
-            "Sustained    Prompt {}    Generation {}",
-            fmt(a.sustained_prompt_tps, 2, " t/s"),
-            fmt(a.sustained_generation_tps, 2, " t/s")
-        );
-        if let Some(age) = a.age_ms {
-            let _ = writeln!(s, "Source sample age   {age} ms");
-        }
-        let _=writeln!(s,"CORRELATION    Prompt and generation in tokens/s\nTime       Prompt  Generate   CPU °C   MHz   GPU °C    GPU W  PSI %");
-        let id = f.gpu(&p.gpu_id).map_or("", |g| &g.id);
-        for t in h
-            .frames
-            .iter()
-            .rev()
-            .filter(|f| f.refresh.includes(Refresh::Other) && f.inference.age_ms.unwrap_or(0) == 0)
-            .take(15)
-        {
-            let g = t.gpu(id);
-            let _ = writeln!(
-                s,
-                "{}  {:>7}  {:>8}  {:>7}  {:>4}  {:>7}  {:>7}  {:>5}",
-                precise_time(t.epoch_ms),
-                fmt(t.inference.prompt_tps, 1, ""),
-                fmt(t.inference.generation_tps, 1, ""),
-                fmt(t.system.cpu.temp_c, 1, ""),
-                fmt(t.system.cpu.mhz, 0, ""),
-                fmt(g.and_then(|v| v.temp_c), 1, ""),
-                fmt(g.and_then(|v| v.power_w), 1, ""),
-                fmt(t.system.memory.pressure_pct, 2, "")
-            );
-        }
-    }
-    if all || select == Focus::Inference {
+    if all {
         let _ = writeln!(s, "\nEVENTS    Most recent first");
         if h.events.is_empty() {
             s.push_str("No changes recorded.\n");
@@ -380,11 +331,6 @@ pub(crate) fn summary(h: &History, focus: Focus, pane: Pane, p: &Preferences) ->
         Focus::Graphics => format!("GPU utilization {gpu}"),
         Focus::Memory => format!("Memory {} used", pct(f.ram_pct())),
         Focus::Storage => format!("Storage, {} disks", f.system.disks.len()),
-        Focus::Inference => format!(
-            "Inference {}, generation {}",
-            f.inference.status,
-            fmt(f.inference.generation_tps, 1, " tokens per second")
-        ),
         Focus::Auto if pane == Pane::System => {
             format!("Temperatures, {} sensors", sensors::sensor_count(h))
         }

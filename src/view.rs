@@ -261,11 +261,7 @@ pub fn layout(width: i32, height: i32, p: &Preferences) -> Layout {
     if memory || disk {
         order.push(Focus::Memory);
     }
-    order.push(if p.inference_card() {
-        Focus::Inference
-    } else {
-        Focus::Cooling
-    });
+    order.push(Focus::Cooling);
     let per = if cols == 3 { 2 } else { 1 };
     let rows = 1 + (order.len().saturating_sub(per)).div_ceil(cols);
     let h = (height as f64 / k).max(55. + (360. + gap) * rows as f64);
@@ -460,7 +456,7 @@ impl Paint<'_> {
             )
         };
         if !t.is_empty() && self.width(&t) > r.w {
-            // Probe whole UTF-8 prefixes. Long process and model names used to
+            // Probe whole UTF-8 prefixes. Long process and device names used to
             // shape nearly the same string once per discarded character.
             let ends: Vec<_> = t.char_indices().map(|(i, _)| i).collect();
             let n = ends.partition_point(|&i| self.width(&t[..i]) <= r.w - 14.);
@@ -621,10 +617,6 @@ pub fn draw(
                         .filter_map(|d| d.busy_pct)
                         .reduce(f64::max))
                 ),
-                Focus::Inference => format!(
-                    "Generation   {}",
-                    fmt(f.inference.generation_tps, 1, " t/s")
-                ),
                 _ => "System overview".into(),
             };
             let suffix = if let Some(g) = f
@@ -767,7 +759,6 @@ pub fn draw(
             Focus::Graphics => d.graphics(r),
             Focus::Storage => d.storage(r),
             Focus::Memory => d.memory(r),
-            Focus::Inference => d.inference(r, state == "Replay"),
             _ => d.activity(r, layout.plot, mouse),
         }
         let _ = c.restore();
@@ -879,7 +870,7 @@ mod tests {
 
     #[test]
     fn layout_reflows_for_every_panel_combination() {
-        for mask in 0..32 {
+        for mask in 0..(1 << PANELS.len()) {
             let prefs = Preferences {
                 hidden: PANELS
                     .iter()
@@ -903,12 +894,7 @@ mod tests {
                 }
                 assert_eq!(
                     l.panels.len(),
-                    6 + usize::from(!prefs.hidden.contains(&Focus::Processor))
-                        - prefs
-                            .hidden
-                            .iter()
-                            .filter(|&&f| f != Focus::Inference)
-                            .count()
+                    6 + usize::from(!prefs.hidden.contains(&Focus::Processor)) - prefs.hidden.len()
                 );
                 assert_eq!(l.panels[0].0, Focus::Overview);
                 for &(f, r) in &l.panels {
@@ -921,15 +907,13 @@ mod tests {
         }
     }
     #[test]
-    fn overview_keeps_hardware_and_events_without_legacy_rate_tables() {
+    fn overview_keeps_hardware_and_events() {
         let mut h = History::default();
         h.add(Frame::default());
         let text = details::report(&h, Focus::Overview, &Preferences::default());
         for section in ["PROCESSOR", "COOLING", "THERMALS", "EVENTS"] {
             assert!(text.contains(section), "missing {section}");
         }
-        assert!(!text.contains("tokens"));
-        assert!(!text.contains("LEGACY SOURCE"));
     }
 
     #[test]
@@ -940,13 +924,10 @@ mod tests {
             elapsed_ms: 5000,
             ..Default::default()
         };
-        sample.inference.model = Some("Fixture".into());
-        sample.inference.sessions = Some(1);
-        sample.inference.generation_tps = Some(8.);
-        sample.inference.prompt_tps = Some(20.);
-        sample.system.cpu.temp_c = Some(84.);
+        sample.system.cpu.usage_pct = Some(80.);
+        sample.system.cpu.temp_c = Some(92.);
         h.add(sample);
-        assert_eq!(h.focus, Focus::Inference);
+        assert_eq!(h.focus, Focus::Processor);
         assert!(h.gap_limit_ms() > 5000);
         for &focus in &sc7_vitals::config::FOCUSES {
             let p = Preferences {

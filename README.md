@@ -18,13 +18,13 @@ See which CPU cores are busy, how hard the GPU is working and how your fans resp
 
 ## Install on Pop!_OS
 
-[Version 1.0.1](RELEASE_NOTES.md) keeps the focus menu on system hardware. Upgrading from 1.0.0 preserves your refresh interval and startup choice.
+[Version 1.0.2](RELEASE_NOTES.md) keeps your existing refresh interval, startup preference and Files folder. You can still open recordings from earlier 1.0 releases.
 
-1. Download the [AMD64 Debian package](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.1/sc7vitals_1.0.1_amd64.deb) and [verify its checksum](docs/DEPLOYMENT.md#install-one-copy).
+1. Download the [AMD64 Debian package](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.2/sc7vitals_1.0.2_amd64.deb) and [verify its checksum](docs/DEPLOYMENT.md#install-one-copy).
 2. Double-click the package in Files. Select **Install** in COSMIC Store and review the authorization prompt.
 3. Open **Applications** and search for **SC7Vitals**.
 
-For a single account, extract the [Linux x86-64 archive](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.1/SC7Vitals-1.0.1-x86_64-unknown-linux-gnu.tar.gz) and run `./install.sh` in the extracted folder without sudo. Keep that folder for removal. Choose one installation method.
+For a single account, extract the [Linux x86-64 archive](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.2/SC7Vitals-1.0.2-x86_64-unknown-linux-gnu.tar.gz) and run `./install.sh` in the extracted folder without sudo. Keep that folder for removal. Choose one installation method.
 
 The primary target is **Pop!_OS 26.04 x86-64 with COSMIC on Wayland**. The packages include the workspace compositor, control client and clipboard bridge. Other COSMIC distributions are best effort. Other desktops and architectures are community-supported. Check [platform and hardware coverage](docs/COMPATIBILITY.md) for the tested boundaries.
 

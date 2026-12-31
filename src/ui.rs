@@ -144,9 +144,7 @@ impl State {
         self.background.set(false);
         let wake = self.wake.clone();
         let inventory = if self.prefs.economy { 1000 } else { 0 };
-        let inference_ms = self.prefs.inference_ms.max(inventory);
         self.nav = timeline::Navigation::default();
-        let endpoint = self.prefs.endpoint.clone();
         self.history = History::default();
         self.paused = false;
         let (control, commands) = mpsc::channel();
@@ -156,16 +154,9 @@ impl State {
             control,
         });
         thread::spawn(move || {
-            Sampler::run_live(
-                endpoint,
-                interval,
-                inference_ms,
-                inventory,
-                commands,
-                move |issued, frame| {
-                    tx.send((issued, frame)).is_ok() && wake.unbounded_send(()).is_ok()
-                },
-            )
+            Sampler::run_live(interval, inventory, commands, move |issued, frame| {
+                tx.send((issued, frame)).is_ok() && wake.unbounded_send(()).is_ok()
+            })
         });
     }
     fn refresh(&self, group: Refresh) {
@@ -183,8 +174,7 @@ impl State {
         }
     }
 }
-pub fn show(mut prefs: Preferences, history: History, opts: WindowOptions) -> Result<()> {
-    prefs.prepare_dashboard();
+pub fn show(prefs: Preferences, history: History, opts: WindowOptions) -> Result<()> {
     gtk::init()
         .map_err(|_| "Cannot connect to the desktop. Use --sample for headless operation.")?;
     glib::set_prgname(Some("dev.sc7labs.vitals"));
@@ -377,9 +367,8 @@ fn build_window(
     if tiled {
         for (title, section) in [
             ("SC7Vitals System", view::Pane::System),
-            // The Rack-style supervisor identifies this surface by its
-            // original title. Its contents are now the resource panels.
-            ("SC7Vitals Inference", view::Pane::Resources),
+            // Keep this title in sync with workspace/session.py.
+            ("SC7Vitals Resources", view::Pane::Resources),
         ] {
             let unit = ApplicationWindow::new(app);
             unit.set_title(title);
@@ -1137,13 +1126,13 @@ fn workspace_stages(
     });
     let app = app.clone();
     let system = windows[1].clone();
-    let inference = windows[2].clone();
+    let resources = windows[2].clone();
     glib::MainContext::default().spawn_local(async move {
         while let Some(name) = rx.next().await {
             match name.as_str() {
                 "system" => system.show_all(),
-                "inference" => {
-                    inference.show_all();
+                "resources" => {
+                    resources.show_all();
                 }
                 "settings" | "ready" if name == "settings" || settings_at_start => {
                     let settings = settings.clone();

@@ -3,7 +3,6 @@
 use super::{Frame, History};
 use crate::{
     gpu::{ComputeProcess, Gpu},
-    inference::Inference,
     system::{
         Accelerator, Core, Cpu, Disk, Fan, IoTask, Memory, Network, Process, System, Thread, Volume,
     },
@@ -68,16 +67,10 @@ impl<'a> Aliases<'a> {
             uptime_secs: None,
             system: self.system(&f.system),
             gpus: f.gpus.iter().map(|g| self.gpu(g)).collect(),
-            inference: self.inference(&f.inference),
             delayed: f
                 .delayed
                 .iter()
-                .filter(|s| {
-                    matches!(
-                        s.as_str(),
-                        "CPU" | "GPU" | "System" | "Thermal" | "Inference"
-                    )
-                })
+                .filter(|s| matches!(s.as_str(), "CPU" | "GPU" | "System" | "Thermal"))
                 .cloned()
                 .collect(),
             sensors: f
@@ -315,44 +308,6 @@ impl<'a> Aliases<'a> {
                     })
                     .collect()
             }),
-        }
-    }
-
-    fn inference(&mut self, a: &'a Inference) -> Inference {
-        Inference {
-            age_ms: a.age_ms,
-            status: match a.status.as_str() {
-                "Connected" | "Model only" | "Off" | "Offline" | "No metrics"
-                | "Invalid source" | "Invalid report" | "Invalid response" | "Auth required"
-                | "Slow source" | "Stale" | "Timeout" => a.status.clone(),
-                _ => "Unavailable".into(),
-            },
-            backend: a.backend.as_deref().map(|s| self.label("Backend", s)),
-            model: a.model.as_deref().map(|s| self.label("Model", s)),
-            quantization: a.quantization.as_deref().map(|id| self.label("Format", id)),
-            model_ram_bytes: a.model_ram_bytes,
-            model_vram_bytes: a.model_vram_bytes,
-            mean_ttft_ms: a.mean_ttft_ms,
-            kv_cache_derived: a.kv_cache_derived,
-            sustained_prompt_tps: a.sustained_prompt_tps,
-            sustained_generation_tps: a.sustained_generation_tps,
-            prompt_tps: a.prompt_tps,
-            generation_tps: a.generation_tps,
-            prompt_tokens: a.prompt_tokens,
-            generated_tokens: a.generated_tokens,
-            ttft_ms: a.ttft_ms,
-            context_pct: a.context_pct,
-            kv_cache_pct: a.kv_cache_pct,
-            model_bytes: a.model_bytes,
-            weights_bytes: a.weights_bytes,
-            gpu_layers: a.gpu_layers,
-            total_layers: a.total_layers,
-            sessions: a.sessions,
-            queued: a.queued,
-            derived_rates: a.derived_rates,
-            prompt_derived: a.prompt_derived,
-            generation_derived: a.generation_derived,
-            context_derived: a.context_derived,
         }
     }
 }

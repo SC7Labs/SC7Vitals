@@ -1,4 +1,4 @@
-//! A monotonic dispatch clock runs independently of driver and inference latency.
+//! A monotonic dispatch clock runs independently of driver latency.
 use super::*;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -30,7 +30,6 @@ struct Clock {
     next_other: Instant,
     main: Duration,
     other: Duration,
-    last_inference: Option<Instant>,
 }
 
 impl Clock {
@@ -39,7 +38,6 @@ impl Clock {
         Self {
             next_main: start,
             next_other: start,
-            last_inference: None,
             main,
             other: if interval_ms == 300 {
                 Duration::from_millis(500)
@@ -67,9 +65,7 @@ impl Clock {
         } else {
             original_ms
         };
-        let previous = self.last_inference;
         *self = Self::dashboard(now, rate, economy);
-        self.last_inference = previous;
         if enabled {
             self.next_main += self.main;
             self.next_other += self.other;
@@ -82,27 +78,9 @@ impl Clock {
     }
 
     fn after_wake(&mut self, now: Instant) {
-        // A wake forces all groups and inference even on a Main-only tick.
-        // Count that poll towards the minimum and discard the old deadlines.
+        // A wake forces a full sample. Discard both old deadlines.
         self.next_main = now + self.main;
         self.next_other = now + self.other;
-        self.last_inference = Some(now);
-    }
-
-    /// Use the scheduled Other tick, so wakeup jitter cannot turn a 500 ms
-    /// setting into alternating 500/550 ms intervals on a 50 ms dashboard.
-    fn poll_inference(&mut self, refresh: Refresh, minimum_ms: u64) -> bool {
-        if !refresh.includes(Refresh::Other) {
-            return false;
-        }
-        let scheduled = self.next_other - self.other;
-        if self.last_inference.is_some_and(|prev| {
-            scheduled.saturating_duration_since(prev) < Duration::from_millis(minimum_ms)
-        }) {
-            return false;
-        }
-        self.last_inference = Some(scheduled);
-        true
     }
 
     fn advance(&mut self, now: Instant) -> Refresh {
@@ -136,7 +114,6 @@ struct Tick {
     elapsed_ms: u64,
     uptime_secs: Option<u64>,
     deadline: Instant,
-    poll_inference: bool,
 }
 
 #[derive(Clone)]
@@ -148,7 +125,6 @@ struct Dispatcher {
     seq: u64,
     main: Vec<SyncSender<u64>>,
     other: Vec<SyncSender<u64>>,
-    inference: SyncSender<u64>,
     budget: Duration,
 }
 
@@ -161,7 +137,7 @@ impl Dispatcher {
         self.generation.fetch_add(1, Ordering::Relaxed);
         true
     }
-    fn issue(&mut self, refresh: Refresh, poll_inference: bool) -> Tick {
+    fn issue(&mut self, refresh: Refresh) -> Tick {
         self.seq += 1;
         let now = Instant::now();
         let active_ms = now.duration_since(self.start).as_millis() as u64;
@@ -175,7 +151,6 @@ impl Dispatcher {
         // as fresh. Reopen each worker on its own thread before the next read.
         let woke = self.woke(elapsed_ms.saturating_sub(active_ms));
         let refresh = if woke { Refresh::All } else { refresh };
-        let poll_inference = poll_inference || woke;
         let tick = Tick {
             seq: self.seq,
             issued: now,
@@ -187,7 +162,6 @@ impl Dispatcher {
             elapsed_ms,
             uptime_secs: uptime.map(|ms| ms / 1000),
             refresh,
-            poll_inference,
             deadline: now + self.budget,
         };
         for (group, requests) in [(Refresh::Main, &self.main), (Refresh::Other, &self.other)] {
@@ -197,35 +171,7 @@ impl Dispatcher {
                 }
             }
         }
-        if poll_inference {
-            let _ = self.inference.try_send(tick.seq);
-        }
         tick
-    }
-}
-
-// Retain only this worker's result between full-rate frames. A timeout
-// replaces the old reading, so held failures never revive stale counters.
-struct InferenceFeed {
-    worker: Worker<Inference>,
-    reading: Option<Inference>,
-    last_poll_ms: u64,
-}
-
-impl InferenceFeed {
-    fn collect(&mut self, tick: &Tick, frame: &mut Frame) {
-        if tick.poll_inference {
-            self.reading = self.worker.take(tick.seq, tick.deadline);
-            self.last_poll_ms = tick.elapsed_ms;
-        }
-        frame.inference = self.reading.clone().unwrap_or_else(|| {
-            frame.delayed.push("Inference".into());
-            Inference {
-                status: "Timeout".into(),
-                ..Default::default()
-            }
-        });
-        frame.inference.age_ms = Some(tick.elapsed_ms.saturating_sub(self.last_poll_ms));
     }
 }
 
@@ -235,7 +181,6 @@ pub struct Sampler {
     system: Worker<System>,
     thermal: Worker<Vec<crate::thermal::Sensor>>,
     gpu: Worker<Vec<Gpu>>,
-    ai: InferenceFeed,
     dispatch: Dispatcher,
 }
 
@@ -261,15 +206,11 @@ impl<T: Send + 'static> Worker<T> {
 }
 
 impl Sampler {
-    pub fn new(endpoint: String) -> Self {
-        Self::with_interval(endpoint, 1000)
+    pub fn with_interval(interval_ms: u64) -> Self {
+        Self::with_inventory(interval_ms, 0)
     }
 
-    pub fn with_interval(endpoint: String, interval_ms: u64) -> Self {
-        Self::with_inventory(endpoint, interval_ms, 0)
-    }
-
-    pub fn with_inventory(endpoint: String, interval_ms: u64, inventory_ms: u64) -> Self {
+    pub fn with_inventory(interval_ms: u64, inventory_ms: u64) -> Self {
         let interactive = interval_ms <= 500;
         let generation = Arc::<AtomicU64>::default();
         let cpu = interactive.then(|| {
@@ -319,17 +260,6 @@ impl Sampler {
                 }
             },
         );
-        let ai = InferenceFeed {
-            // Use the panel deadline even when inference polls less often.
-            worker: Worker::reloadable(
-                "vitals-ai",
-                &generation,
-                move || inference::Collector::new(&endpoint),
-                move |a| a.sample_at(interval_ms),
-            ),
-            reading: None,
-            last_poll_ms: 0,
-        };
         let mut main = vec![gpu.request.clone()];
         if let Some(worker) = &cpu {
             main.push(worker.request.clone());
@@ -342,7 +272,6 @@ impl Sampler {
             seq: 0,
             main,
             other: vec![system.request.clone(), thermal.request.clone()],
-            inference: ai.worker.request.clone(),
             budget: Duration::from_millis(match interval_ms {
                 50 => 45,
                 100 => 90,
@@ -356,13 +285,12 @@ impl Sampler {
             system,
             thermal,
             gpu,
-            ai,
             dispatch,
         }
     }
 
     pub fn sample(&mut self) -> Frame {
-        let tick = self.dispatch.issue(Refresh::All, true);
+        let tick = self.dispatch.issue(Refresh::All);
         let mut frame = Frame::default();
         self.collect(tick, &mut frame);
         frame
@@ -383,7 +311,6 @@ impl Sampler {
         f.uptime_secs = tick.uptime_secs;
         f.refresh = refresh;
         f.delayed.retain(|name| match name.as_str() {
-            "Inference" => false, // Restored by InferenceFeed until the next poll.
             "CPU" | "GPU" => !refresh.includes(Refresh::Main),
             _ => !refresh.includes(Refresh::Other),
         });
@@ -403,7 +330,6 @@ impl Sampler {
         } else if let Some(age) = &mut f.system.io_tasks_age_ms {
             *age = age.saturating_add(delta);
         }
-        self.ai.collect(&tick, f);
         if refresh.includes(Refresh::Main) {
             if let Some(cpu) = &self.cpu {
                 f.system.cpu = cpu.take(seq, deadline).unwrap_or_else(|| {
@@ -429,43 +355,13 @@ impl Sampler {
 
     /// Dispatch concurrent work on time even if a previous tick is still in flight.
     /// Collect in dispatch order so history and captured frames stay monotonic.
-    pub fn stream(
-        endpoint: String,
-        interval_ms: u64,
-        commands: Receiver<bool>,
-        frames: SyncSender<Frame>,
-    ) {
-        Self::stream_with_inference(endpoint, interval_ms, 0, commands, frames)
-    }
-
-    /// A zero inference interval follows Other. Positive minima round up to
-    /// the next Other tick, without changing the dashboard or HTTP budgets.
-    pub fn stream_with_inference(
-        endpoint: String,
-        interval_ms: u64,
-        inference_ms: u64,
-        commands: Receiver<bool>,
-        frames: SyncSender<Frame>,
-    ) {
-        Self::run_live(
-            endpoint,
-            interval_ms,
-            inference_ms,
-            0,
-            commands,
-            move |_, frame| frames.send(frame).is_ok(),
-        )
-    }
-
     pub fn run_live<C: Into<Control> + Send + 'static>(
-        endpoint: String,
         interval_ms: u64,
-        inference_ms: u64,
         inventory_ms: u64,
         commands: Receiver<C>,
         mut deliver: impl FnMut(Instant, Frame) -> bool,
     ) {
-        let mut sampler = Self::with_inventory(endpoint, interval_ms, inventory_ms);
+        let mut sampler = Self::with_inventory(interval_ms, inventory_ms);
         let (send, pending) = mpsc::sync_channel(2);
         let mut dispatch = sampler.dispatch.clone();
         let slow = sampler.slow.clone();
@@ -510,8 +406,7 @@ impl Sampler {
                 if now >= clock.next() {
                     last_tick = Some(now);
                     let refresh = clock.advance(now);
-                    let poll = clock.poll_inference(refresh, inference_ms);
-                    let tick = dispatch.issue(refresh, poll);
+                    let tick = dispatch.issue(refresh);
                     if tick.woke {
                         clock.after_wake(tick.issued);
                     }
@@ -548,132 +443,6 @@ impl Sampler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn inference_follows_the_other_clock_or_respects_a_minimum_period() {
-        for ms in [50, 100, 300, 500, 1000, 2000, 5000] {
-            for minimum in [0_u64, 500, 1000, 2000, 5000] {
-                let start = Instant::now();
-                let mut clock = Clock::new(start, ms);
-                let period = if ms == 300 { 500 } else { ms };
-                let expected = minimum.div_ceil(period).max(1) * period;
-                while clock.next() <= start + Duration::from_secs(30) {
-                    let t = clock.next().duration_since(start).as_millis() as u64;
-                    let jitter = Duration::from_micros(1000 - (t % 997));
-                    let refresh = clock.advance(clock.next() + jitter);
-                    assert_eq!(refresh.includes(Refresh::Main), t.is_multiple_of(ms));
-                    assert_eq!(refresh.includes(Refresh::Other), t.is_multiple_of(period));
-                    assert_eq!(
-                        clock.poll_inference(refresh, minimum),
-                        t.is_multiple_of(expected)
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn inference_does_not_catch_up_in_a_burst_after_a_pause_or_delay() {
-        let start = Instant::now();
-        let mut clock = Clock::new(start, 50);
-        let mut poll = |t, resume| {
-            let now = start + Duration::from_millis(t);
-            if resume {
-                clock.resume(now);
-            }
-            let refresh = clock.advance(now);
-            clock.poll_inference(refresh, 500)
-        };
-        assert!(poll(0, false));
-        assert!(!poll(100, true));
-        assert!(poll(500, false));
-        assert!(poll(2461, false));
-        assert!(!poll(2500, false));
-        assert!(poll(2950, false));
-        assert!(poll(10_000, true));
-        assert!(!poll(10_050, false));
-    }
-
-    #[test]
-    fn inference_dispatch_holds_real_ages_and_drops_late_and_failed_results() {
-        // In-memory worker channels. Simulate delays without waiting on a driver,
-        // network, scheduler timing or a filesystem.
-        let (request, requests) = mpsc::sync_channel(1);
-        let (reply, response) = mpsc::sync_channel(2);
-        let (other, system_requests) = mpsc::sync_channel(1);
-        let mut dispatch = Dispatcher {
-            generation: Arc::default(),
-            slept_ms: 0,
-            boot_start: boot_ms(),
-            start: Instant::now(),
-            seq: 0,
-            main: vec![],
-            other: vec![other],
-            inference: request.clone(),
-            budget: Duration::ZERO,
-        };
-        let mut feed = InferenceFeed {
-            worker: Worker { request, response },
-            reading: None,
-            last_poll_ms: 0,
-        };
-        let reading = |n| Inference {
-            status: "Connected".into(),
-            sessions: Some(n),
-            ..Default::default()
-        };
-        let mut next = |elapsed_ms, group, poll, value: Option<Inference>| {
-            let mut tick = dispatch.issue(group, poll);
-            tick.elapsed_ms = elapsed_ms;
-            assert_eq!(requests.try_recv().ok(), poll.then_some(tick.seq));
-            assert_eq!(
-                system_requests.try_recv().ok(),
-                group.includes(Refresh::Other).then_some(tick.seq)
-            );
-            if let Some(value) = value {
-                reply.send((tick.seq, value)).unwrap();
-            }
-            let mut frame = Frame::default();
-            feed.collect(&tick, &mut frame);
-            if poll && !frame.delayed.is_empty() {
-                // A response for this poll arrives after its deadline.
-                reply.send((tick.seq, reading(99))).unwrap();
-            }
-            frame
-        };
-        let a = next(7, Refresh::All, true, Some(reading(3)));
-        assert_eq!(a.inference.age_ms, Some(0));
-        let held = next(309, Refresh::Main, false, None);
-        assert_eq!(held.inference.sessions, Some(3));
-        assert_eq!(held.inference.age_ms, Some(302));
-        assert_eq!(
-            next(503, Refresh::Other, false, None).inference.age_ms,
-            Some(496)
-        );
-        let failed = next(1009, Refresh::Other, true, None);
-        assert_eq!(failed.inference.age_ms, Some(0));
-        assert_eq!(failed.inference.status, "Timeout");
-        assert!(failed.inference.sessions.is_none());
-        let held = next(1503, Refresh::All, false, None);
-        assert_eq!(held.delayed, ["Inference"]);
-        assert_eq!(held.inference.age_ms, Some(494));
-        assert!(held.inference.sessions.is_none());
-        let offline = next(
-            2003,
-            Refresh::Other,
-            true,
-            Some(Inference {
-                status: "Offline".into(),
-                ..Default::default()
-            }),
-        );
-        assert_eq!(offline.inference.status, "Offline");
-        assert!(offline.delayed.is_empty());
-        assert!(offline.inference.sessions.is_none());
-        let recovered = next(3007, Refresh::All, true, Some(reading(9)));
-        assert_eq!(recovered.inference.age_ms, Some(0));
-        assert_eq!(recovered.inference.sessions, Some(9));
-    }
-
     #[test]
     fn two_clocks_coincide_every_fifteen_hundred_ms() {
         let start = Instant::now();
@@ -721,19 +490,22 @@ mod tests {
     }
 
     #[test]
-    fn forced_wake_poll_replaces_the_pre_sleep_inference_deadline() {
+    fn wake_and_resume_reset_both_deadlines_without_backlog() {
         let start = Instant::now();
         let mut clock = Clock::dashboard(start, 100, true);
-        let first = clock.advance(start);
-        assert!(clock.poll_inference(first, 1000));
+        assert_eq!(clock.advance(start), Refresh::All);
         let wake = start + Duration::from_millis(900);
-        clock.advance(start + Duration::from_millis(500));
-        assert_eq!(clock.advance(wake), Refresh::Main);
         clock.after_wake(wake);
-        for ms in [100, 500, 1000] {
-            let group = clock.advance(wake + Duration::from_millis(ms));
-            assert_eq!(clock.poll_inference(group, 1000), ms == 1000);
-        }
+        assert_eq!(clock.next(), wake + Duration::from_millis(100));
+        assert_eq!(clock.advance(clock.next()), Refresh::Main);
+        assert_eq!(
+            clock.advance(wake + Duration::from_millis(500)),
+            Refresh::All
+        );
+        let resume = start + Duration::from_secs(20);
+        clock.resume(resume);
+        assert_eq!(clock.advance(resume), Refresh::All);
+        assert_eq!(clock.next(), resume + Duration::from_millis(100));
     }
 
     #[test]
@@ -747,7 +519,6 @@ mod tests {
             seq: 0,
             main: vec![],
             other: vec![],
-            inference: mpsc::sync_channel(1).0,
             budget: Duration::from_secs(1),
         };
         let worker = Worker::reloadable(
@@ -821,10 +592,6 @@ mod tests {
                 assert_eq!(
                     refresh.includes(Refresh::Other),
                     elapsed.is_multiple_of(ms.max(500))
-                );
-                assert_eq!(
-                    clock.poll_inference(refresh, 1000),
-                    elapsed.is_multiple_of(ms.max(1000))
                 );
             }
         }

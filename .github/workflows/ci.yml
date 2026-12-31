@@ -45,12 +45,9 @@ jobs:
           desktop-file-validate desktop/dev.sc7labs.vitals.desktop
           cargo fmt --check
           cargo clippy --locked --offline --all-targets -- -D warnings
-      - name: Exercise collectors and local inference adapters
+      - name: Test hardware collectors, recordings and settings
         run: |
           cargo test --locked --offline
-          cargo test --locked --offline --lib inference:: -- --ignored
-          cargo build --locked --offline
-          python3 tests/inference_ui.py
       - name: Build remapped release, pinned workspace and verify local archives
         run: CARGO_NET_OFFLINE=true ./scripts/release.sh --deb
       - name: Test desktop controls on a private Xvfb display

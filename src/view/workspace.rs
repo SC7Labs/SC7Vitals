@@ -29,14 +29,7 @@ impl Pane {
             }
             Self::Trends => vec![Overview, Auto],
             Self::System => vec![Processor, Auto],
-            Self::Resources => vec![
-                Memory,
-                if p.inference_card() {
-                    Inference
-                } else {
-                    Cooling
-                },
-            ],
+            Self::Resources => vec![Memory, Cooling],
             Self::Dashboard => unreachable!(),
         };
         let memory = !p.hidden.contains(&Memory);
@@ -107,17 +100,11 @@ mod tests {
         use Focus::*;
         let mut prefs = Preferences::default();
         for (w, h) in [(954, 534), (634, 354), (1714, 714), (380, 500)] {
-            for focus in [
-                Auto, Overview, Processor, Graphics, Storage, Memory, Inference,
-            ] {
+            for focus in sc7_vitals::config::FOCUSES {
                 prefs.focus = focus;
                 let layout = Pane::Resources.layout(w, h, &prefs);
                 let panels = &layout.panels;
-                let expected = if focus == Inference {
-                    vec![Memory, Storage, Inference]
-                } else {
-                    vec![Memory, Storage, Cores, Cooling]
-                };
+                let expected = [Memory, Storage, Cores, Cooling];
                 assert_eq!(panels.iter().map(|v| v.0).collect::<Vec<_>>(), expected);
                 assert_eq!(panels[0].1.x, panels[1].1.x);
                 assert!(panels[0].1.y + panels[0].1.h < panels[1].1.y);
@@ -133,7 +120,7 @@ mod tests {
                 }
             }
         }
-        prefs.hidden = vec![Inference, Processor];
+        prefs.hidden = vec![Processor];
         let layout = Pane::Resources.layout(954, 534, &prefs);
         assert_eq!(
             layout.panels.iter().map(|v| v.0).collect::<Vec<_>>(),
