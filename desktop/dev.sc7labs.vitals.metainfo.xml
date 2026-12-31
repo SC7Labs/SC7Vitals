@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>dev.sc7labs.vitals</id>
   <name>SC7Vitals</name>
-  <summary>Native Linux &amp; AI telemetry</summary>
+  <summary>Linux system monitoring for COSMIC</summary>
   <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
   <developer id="dev.sc7labs">
@@ -10,7 +10,7 @@
   </developer>
   <description>
     <p>Watch CPU, GPU, memory, storage and temperature histories while browsing documents in COSMIC Files. Inspect the busiest processes, compare per-core activity and replay locally saved recordings.</p>
-    <p>Adjust the sampling interval to suit your system. Enable optional local inference monitoring to compare token rates and queue depth with GPU load. This feature starts off. Available sensors depend on the hardware and drivers.</p>
+    <p>Compare fan speeds with temperatures and per-core load. Pause on a spike to see which processes were busy. Available sensors and update rates depend on your hardware and drivers.</p>
   </description>
   <url type="homepage">https://sc7labs.dev</url>
   <url type="vcs-browser">https://github.com/SC7Labs/SC7Vitals</url>
@@ -20,6 +20,9 @@
   <categories><category>System</category><category>Monitor</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.1" date="2026-12-31" type="stable">
+      <description><p>Settings and the focus menu now concentrate on Linux hardware monitoring. The overview shows system readings and events. Existing refresh, login and Files preferences are preserved.</p></description>
+    </release>
     <release version="1.0.0" date="2026-12-30" type="stable">
       <description><p>The first stable release combines hardware graphs, process history, uptime and recording playback with COSMIC Files. It includes a per-user installer and optional startup at desktop login.</p></description>
     </release>

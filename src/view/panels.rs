@@ -350,13 +350,13 @@ impl Paint<'_> {
             || a.status.clone(),
             |ms| format!("{} · {ms} ms ago", a.status),
         );
-        self.heading(r, "Local inference", p.lilac, &status);
+        self.heading(r, "Legacy source", p.lilac, &status);
         let label = match (&a.backend, &a.model) {
             (Some(v), Some(m)) => format!("{v}  /  {m}"),
             (Some(v), _) => v.clone(),
             (_, Some(m)) => m.clone(),
             _ if replay && a.status == "Off" => "No inference data in this recording".into(),
-            _ if a.status == "Off" => "Connect a local metrics source in Settings".into(),
+            _ if a.status == "Off" => "Choose Auto focus for per-core load and cooling".into(),
             _ => "No model identity reported".into(),
         };
         self.fit(rect(x, y + 57., w, 0.), 15., p.soft, false, &label);

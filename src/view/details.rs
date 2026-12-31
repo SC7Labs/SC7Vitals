@@ -49,7 +49,6 @@ pub fn report(h: &History, select: Focus, p: &Preferences) -> String {
             ("GPU", Refresh::Main),
             ("System", Refresh::Other),
             ("Thermal", Refresh::Other),
-            ("Inference", Refresh::Other),
         ] {
             let _ = writeln!(s, "{name:<16} {}", delivered(h, name, group));
         }
@@ -138,8 +137,8 @@ pub fn report(h: &History, select: Focus, p: &Preferences) -> String {
         }
         s.push('\n');
     }
-    if all || select == Focus::Inference {
-        let _=writeln!(s,"INFERENCE    {}    {}\nModel ID      {}\nPrompt        {} tokens    {}\nGeneration    {} tokens    {}\nTTFT          {}    Sessions {}    Queued {}\nContext       {}    KV cache {}\nGPU layers    {} / {}    Resident {}    Weights {}\n",
+    if select == Focus::Inference {
+        let _=writeln!(s,"LEGACY SOURCE    {}    {}\nModel ID      {}\nPrompt        {} tokens    {}\nGeneration    {} tokens    {}\nTTFT          {}    Sessions {}    Queued {}\nContext       {}    KV cache {}\nGPU layers    {} / {}    Resident {}    Weights {}\n",
             a.status,a.backend.as_deref().unwrap_or("—"),a.model.as_deref().unwrap_or("—"),
             num(a.prompt_tokens),fmt(a.prompt_tps,2,if a.prompt_derived{" t/s derived"}else{" t/s reported"}),
             num(a.generated_tokens),fmt(a.generation_tps,2,if a.generation_derived{" t/s derived"}else{" t/s reported"}),
@@ -185,6 +184,8 @@ pub fn report(h: &History, select: Focus, p: &Preferences) -> String {
                 fmt(t.system.memory.pressure_pct, 2, "")
             );
         }
+    }
+    if all || select == Focus::Inference {
         let _ = writeln!(s, "\nEVENTS    Most recent first");
         if h.events.is_empty() {
             s.push_str("No changes recorded.\n");
@@ -400,12 +401,7 @@ fn delivered(h: &History, source: &str, group: Refresh) -> String {
         .frames
         .iter()
         .rev()
-        .filter(|f| {
-            f.refresh.includes(group)
-                && !f.delayed.iter().any(|d| d == source)
-                && (source != "Inference"
-                    || f.inference.age_ms.unwrap_or(0) == 0 && f.inference.status != "Off")
-        })
+        .filter(|f| f.refresh.includes(group) && !f.delayed.iter().any(|d| d == source))
         .map(|f| f.elapsed_ms)
         .take(31);
     let Some(end) = times.next() else {

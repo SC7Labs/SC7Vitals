@@ -1,6 +1,6 @@
 # SC7Vitals compatibility
 
-**Native Linux & AI telemetry.** By [SC7Labs](https://sc7labs.dev).
+**Linux system monitoring for COSMIC.** By [SC7Labs](https://sc7labs.dev).
 
 ## Platform support
 
@@ -10,11 +10,13 @@
 | Other x86-64 Linux distributions with COSMIC | Tier 2, best effort | Check the platform archive with `./install.sh --check`. Library versions and the location of Files can vary. |
 | Other desktops, distributions or CPU architectures | Community-supported | Try `sc7-vitals --dashboard` with GTK 3. For incompatible binaries, [build from source](DEPLOYMENT.md#build-from-source). |
 
-The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and compatible Wayland libraries. The workspace uses the distribution’s `/usr/bin/cosmic-files` and the included compositor, control client and clipboard bridge. GPU drivers and local AI services are optional.
+The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and compatible Wayland libraries. The workspace uses the distribution’s `/usr/bin/cosmic-files` and the included compositor, control client and clipboard bridge. GPU readings depend on the installed driver.
 
 ## Hardware coverage
 
-The evidence below comes from **earlier preview builds**. It describes the devices and counters checked on a physical Linux system. Support on another machine depends on its kernel, firmware, drivers and permissions. These observations do not certify version 1.0.0 or guarantee a particular sampling rate.
+The [user guide](USER_GUIDE.md#read-the-lower-right-pane) explains how to read the per-core graphs and fan channels.
+
+The evidence below comes from **earlier preview builds**. It describes the devices and counters checked on a physical Linux system. Support on another machine depends on its kernel, firmware, drivers and permissions. These observations do not certify version 1.0.1 or guarantee a particular sampling rate.
 
 | Component | Earlier observations | Limits |
 | --- | --- | --- |
@@ -26,18 +28,6 @@ The evidence below comes from **earlier preview builds**. It describes the devic
 | Intel graphics and neural accelerators | No physical device verification in these checks. | Available information depends on driver support. Device detection alone cannot establish activity. |
 
 A dash indicates a missing or pending measurement. Zero is a measured value. Inspect **Details** with **Ctrl+I** before comparing counters with different update rates. Running SC7Vitals as root is unnecessary.
-
-## Local AI monitoring
-
-Inference monitoring is opt-in. Configure [one supported source](USER_GUIDE.md#local-inference) to display measurements in **Inference** focus.
-
-| Source | Scope |
-| --- | --- |
-| Supported aggregate Prometheus metrics on IPv4 loopback | Token throughput, request counts, cache occupancy and latency when supplied. A server can expose only a subset. |
-| Single-model metadata on IPv4 loopback | The advertised model and available metadata. Weights alone cannot establish RAM or VRAM residency. |
-| Local aggregate JSON file | Only the fields explicitly published by the producer. The file must be current, owned by your account and at most 64 KiB. |
-
-A running GPU process cannot provide token rates by itself. HTTP collection accepts only the documented local routes and does not forward credentials. Use a local file when an existing service requires authentication.
 
 ## Desktop test scope
 

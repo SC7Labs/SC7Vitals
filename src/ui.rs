@@ -183,7 +183,8 @@ impl State {
         }
     }
 }
-pub fn show(prefs: Preferences, history: History, opts: WindowOptions) -> Result<()> {
+pub fn show(mut prefs: Preferences, history: History, opts: WindowOptions) -> Result<()> {
+    prefs.prepare_dashboard();
     gtk::init()
         .map_err(|_| "Cannot connect to the desktop. Use --sample for headless operation.")?;
     glib::set_prgname(Some("dev.sc7labs.vitals"));
@@ -294,7 +295,6 @@ fn build_window(
             "Graphics",
             "Memory",
             "Storage",
-            "Inference",
         ],
         FOCUSES.iter().position(|f| *f == prefs.focus).unwrap_or(0),
     );

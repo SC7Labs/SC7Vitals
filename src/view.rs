@@ -921,6 +921,18 @@ mod tests {
         }
     }
     #[test]
+    fn overview_keeps_hardware_and_events_without_legacy_rate_tables() {
+        let mut h = History::default();
+        h.add(Frame::default());
+        let text = details::report(&h, Focus::Overview, &Preferences::default());
+        for section in ["PROCESSOR", "COOLING", "THERMALS", "EVENTS"] {
+            assert!(text.contains(section), "missing {section}");
+        }
+        assert!(!text.contains("tokens"));
+        assert!(!text.contains("LEGACY SOURCE"));
+    }
+
+    #[test]
     fn every_plot_renders_with_missing_and_mixed_measurements() {
         let mut h = History::default();
         h.add(Frame::default());

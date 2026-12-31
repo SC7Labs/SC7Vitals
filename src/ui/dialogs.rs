@@ -6,7 +6,7 @@ pub(super) fn about(win: &ApplicationWindow) {
     dialog.set_modal(true);
     dialog.set_program_name("SC7Vitals");
     dialog.set_version(Some(env!("CARGO_PKG_VERSION")));
-    dialog.set_comments(Some("Native Linux & AI telemetry.\nby SC7Labs"));
+    dialog.set_comments(Some("Linux system monitoring for COSMIC\nby SC7Labs"));
     dialog.set_website(Some("https://sc7labs.dev"));
     dialog.set_website_label(Some("sc7labs.dev"));
     dialog.set_copyright(Some("© 2026 SC7Labs"));
@@ -200,32 +200,19 @@ pub(super) fn settings(win: &ApplicationWindow, state: &Shared) -> bool {
             "GPU identifiers in this copy are aliases. Live selection is preserved.",
         ));
     }
-    let note = |text: &str| {
-        let label = gtk::Label::new(Some(text));
-        label.set_xalign(0.);
-        body.add(&label);
-    };
-    let section = |title: &str| {
-        let label = gtk::Label::new(Some(title));
-        label.set_widget_name("section-title");
-        label.set_xalign(0.);
-        label.set_margin_top(3);
-        body.add(&label);
-    };
-    section("Dashboard panels");
+    let section = gtk::Label::new(Some("Dashboard panels"));
+    section.set_widget_name("section-title");
+    section.set_xalign(0.);
+    section.set_margin_top(3);
+    body.add(&section);
     let grid = gtk::Grid::new();
     grid.set_row_spacing(4);
     grid.set_column_spacing(12);
     let mut checks = vec![];
     for (i, section) in PANELS.iter().enumerate() {
-        let label = if *section == Focus::Inference {
-            "Inference on focus".to_owned()
-        } else {
-            format!("{section:?}")
-        };
-        let check = gtk::CheckButton::with_label(&label);
+        let check = gtk::CheckButton::with_label(&format!("{section:?}"));
         check.set_active(!p.hidden.contains(section));
-        grid.attach(&check, i as i32 % 3, i as i32 / 3, 1, 1);
+        grid.attach(&check, i as i32 % 2, i as i32 / 2, 1, 1);
         checks.push(check);
     }
     body.add(&grid);
@@ -260,32 +247,12 @@ pub(super) fn settings(win: &ApplicationWindow, state: &Shared) -> bool {
     if let Ok(exe) = std::env::current_exe() {
         if boot.is_sensitive() {
             boot.set_tooltip_text(Some(&format!(
-                "{}\nUses your saved refresh, clipboard and inference settings at sign-in.",
+                "{}\nUses your saved dashboard settings at sign-in.",
                 exe.display()
             )));
         }
     }
     body.add(&boot);
-    section("Local inference source");
-    let src = gtk::Entry::new();
-    src.set_placeholder_text(Some("Off   ·   Loopback URL or absolute JSON path"));
-    src.set_text(&p.endpoint);
-    body.add(&src);
-    let ai_rates = sc7_vitals::config::AI_INTERVALS;
-    let ai = combo(
-        &[
-            "Follow panels",
-            "500 ms",
-            "1 second",
-            "2 seconds",
-            "5 seconds",
-        ],
-        ai_rates
-            .iter()
-            .position(|ms| *ms == p.inference_ms)
-            .unwrap_or(0),
-    );
-    pair("AI polling minimum", &ai);
     let advanced = gtk::Expander::new(Some("Files folder and resource use"));
     let extra = gtk::Box::new(gtk::Orientation::Vertical, 5);
     let files = gtk::Entry::new();
@@ -298,7 +265,7 @@ pub(super) fn settings(win: &ApplicationWindow, state: &Shared) -> bool {
     let economy = gtk::CheckButton::with_label("Economy   ·   Keep only the selected live range");
     economy.set_active(p.economy);
     extra.add(&economy);
-    let explanation = gtk::Label::new(Some("CPU and GPU graphs keep the selected rate.\nOther panels ≥ 500 ms. AI and inventory ≥ 1 s."));
+    let explanation = gtk::Label::new(Some("CPU and GPU graphs keep the selected rate.\nOther panels ≥ 500 ms. Processes and fans ≥ 1 s."));
     explanation.set_xalign(0.);
     extra.add(&explanation);
     let idle = gtk::CheckButton::with_label("Slow to 1 Hz after 60 s without dashboard input");
@@ -306,64 +273,9 @@ pub(super) fn settings(win: &ApplicationWindow, state: &Shared) -> bool {
     extra.add(&idle);
     advanced.add(&extra);
     body.add(&advanced);
-    let info = gtk::Label::new(None);
-    info.set_xalign(0.);
-    body.add(&info);
-    let update = {
-        let ai = ai.downgrade();
-        let economy = economy.downgrade();
-        let interval = interval.downgrade();
-        let src = src.downgrade();
-        move || {
-            let (Some(ai), Some(interval), Some(src)) =
-                (ai.upgrade(), interval.upgrade(), src.upgrade())
-            else {
-                return;
-            };
-            let period = intervals[interval.active().unwrap_or(2) as usize];
-            let base = if period == 300 || economy.upgrade().is_some_and(|w| w.is_active()) {
-                period.max(500)
-            } else {
-                period
-            };
-            let poll = ai_rates[ai.active().unwrap_or(0) as usize]
-                .max(if economy.upgrade().is_some_and(|w| w.is_active()) {
-                    1000
-                } else {
-                    0
-                })
-                .max(base)
-                .div_ceil(base)
-                * base;
-            let source = src.text();
-            let text = if source.trim().is_empty() {
-                "Inference off   ·   Use a local URL or a file".into()
-            } else if source.trim().starts_with('/') {
-                format!("Local report   ·   Read every {poll} ms")
-            } else {
-                let n = if source.trim().ends_with("/v1/models") {
-                    1.
-                } else {
-                    2.
-                };
-                format!(
-                    "Every {poll} ms   ·   Up to {:.1} HTTP requests/s",
-                    n * 1000. / poll as f64
-                )
-            };
-            info.set_text(&text);
-        }
-    };
-    update();
-    let update = Rc::new(update);
-    for combo in [&interval, &ai] {
-        let update = update.clone();
-        combo.connect_changed(move |_| update());
-    }
-    let update_economy = update.clone();
-    economy.connect_toggled(move |_| update_economy());
-    src.connect_changed(move |_| update());
-    note("Some servers reset averages on read. Blank disables AI.\nChanging source or timing clears live history.");
+    let note = gtk::Label::new(Some("Changing refresh or Economy clears live history."));
+    note.set_xalign(0.);
+    body.add(&note);
     let error = gtk::Label::new(None);
     error.set_line_wrap(true);
     error.set_max_width_chars(54);
@@ -390,12 +302,6 @@ pub(super) fn settings(win: &ApplicationWindow, state: &Shared) -> bool {
         p.fixed_scale = fixed.is_active();
         if !privacy::forced_off() {
             p.share_clipboard = clipboard.is_active();
-        }
-        p.inference_ms = ai_rates[ai.active().unwrap_or(0) as usize];
-        p.endpoint = src.text().trim().to_string();
-        if !sc7_vitals::inference::valid_endpoint(&p.endpoint) {
-            error.set_text("Choose a loopback endpoint or an absolute path.");
-            continue;
         }
         p.theme = themes[theme.active().unwrap_or(0) as usize];
         p.interval_ms = intervals[interval.active().unwrap_or(0) as usize];
@@ -429,10 +335,7 @@ pub(super) fn settings(win: &ApplicationWindow, state: &Shared) -> bool {
         }
         let mut s = state.borrow_mut();
         let restart = s.stream.is_some()
-            && (s.prefs.endpoint != p.endpoint
-                || s.prefs.interval_ms != p.interval_ms
-                || s.prefs.economy != p.economy
-                || s.prefs.inference_ms != p.inference_ms);
+            && (s.prefs.interval_ms != p.interval_ms || s.prefs.economy != p.economy);
         s.light = p.light();
         s.prefs = p;
         if restart {

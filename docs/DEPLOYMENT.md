@@ -1,6 +1,6 @@
 # Install SC7Vitals on COSMIC
 
-The prebuilt packages target Pop!_OS 26.04 on x86-64 with glibc 2.39 or newer. Required library versions can vary across distributions. For four panes use a COSMIC Wayland login with stock `/usr/bin/cosmic-files`. Vitals includes a private compositor, matching IPC client and clipboard bridge. No system Sway installation is needed. NVIDIA drivers, inference services and extra sensors are optional.
+The prebuilt packages target Pop!_OS 26.04 on x86-64 with glibc 2.39 or newer. Required library versions can vary across distributions. For four panes use a COSMIC Wayland login with stock `/usr/bin/cosmic-files`. Vitals includes a private compositor, matching IPC client and clipboard bridge. No system Sway installation is needed. GPU and fan readings depend on the available drivers and sensors.
 
 ## Compatibility and support
 
@@ -16,7 +16,7 @@ The prebuilt package needs no compiler or GPU management utilities at runtime. V
 
 Choose **one** method. A per-user launcher takes precedence over a system launcher with the same name. Keep your previous package in case you need to roll back.
 
-Download a package and the matching `SHA256SUMS` from [SC7Vitals Releases](https://github.com/SC7Labs/SC7Vitals/releases). Save both in a new folder. Open a terminal there and run the following check.
+Download a package and the matching `SHA256SUMS` from [SC7Vitals 1.0.1](https://github.com/SC7Labs/SC7Vitals/releases/tag/v1.0.1). Save both in a new folder. Open a terminal there and run the following check.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
@@ -26,19 +26,19 @@ Look for the exact package name followed by `OK`. Stop if the file is missing fr
 
 ### Pop!_OS package
 
-Double-click `sc7vitals_1.0.0_amd64.deb` in COSMIC Files. Choose **Install** in COSMIC Store and review the authorization prompt. The system may describe a local package as untrusted. Authenticate only if you trust the download and have verified the file.
+Double-click `sc7vitals_1.0.1_amd64.deb` in COSMIC Files. Choose **Install** in COSMIC Store and review the authorization prompt. The system may describe a local package as untrusted. Authenticate only if you trust the download and have verified the file.
 
 If Store cannot open the file, use APT from the download folder. Review any dependency changes before confirming.
 
 ```sh
-sudo apt install ./sc7vitals_1.0.0_amd64.deb
+sudo apt install ./sc7vitals_1.0.1_amd64.deb
 ```
 
 The Debian package is named `sc7vitals`. The command remains `sc7-vitals`. The package manager installs for all accounts and handles dependencies. The application runs as your regular user. The package provides `/usr/bin/sc7-vitals`, a private runtime under `/usr/lib/sc7-vitals/`, desktop integration and guides under `/usr/share/doc/sc7vitals/`. It has no maintainer scripts. Settings and login preferences belong to each account.
 
 ### Per-user archive
 
-Use `SC7Vitals-1.0.0-x86_64-unknown-linux-gnu.tar.gz` from the release assets. The source archive requires build tools. Extract it into a new folder using Files. Open a terminal in the extracted folder. These commands require no administrator privileges.
+Use `SC7Vitals-1.0.1-x86_64-unknown-linux-gnu.tar.gz` from the release assets. The source archive requires build tools. Extract it into a new folder using Files. Open a terminal in the extracted folder. These commands require no administrator privileges.
 
 ```sh
 ./install.sh --check
@@ -49,7 +49,7 @@ The first command is an optional read-only check. Installation repeats it automa
 
 ### Check your desktop
 
-Open **SC7Vitals** in the App Library. Look for stock Files at top right. Open a test document and confirm that your usual viewer opens on the desktop. Press **Ctrl+,** in a monitoring panel to adjust refresh, startup at login, clipboard sharing and the starting folder. Use **Ctrl+S** to save a sample and open it again from Files. Check the [user guide](USER_GUIDE.md) before sharing a recording.
+Open **SC7Vitals** in the App Library. Look for stock Files at the top right. Select **Auto focus** to check [per-core load and cooling](USER_GUIDE.md#read-the-lower-right-pane) at the bottom right. Open a test document and confirm that your usual viewer opens on the desktop. Press **Ctrl+,** in a monitoring panel to adjust refresh, startup at login, clipboard sharing and the starting folder. Use **Ctrl+S** to save a sample and open it again from Files. Check the [user guide](USER_GUIDE.md) before sharing a recording.
 
 ## Adjustments
 
@@ -82,6 +82,8 @@ The installation honors `XDG_BIN_HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME`. C
 ## Upgrade, migration and rollback
 
 Save history and let any Files transfers finish before closing Vitals. Back up your settings first. When changing install methods, disable **Start at boot**, remove the old installation and then re-enable your preference in the replacement. The two methods share your profile.
+
+Upgrading from 1.0.0 to 1.0.1 with the same installation method keeps your startup preference and refresh interval, including 100 ms. To check both after the upgrade, press **Ctrl+,** in a monitoring pane.
 
 ### System package
 

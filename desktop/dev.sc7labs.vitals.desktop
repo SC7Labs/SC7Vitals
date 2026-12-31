@@ -2,13 +2,13 @@
 Version=1.0
 Type=Application
 Name=SC7Vitals
-GenericName=System and inference monitor
-Comment=Native Linux & AI telemetry by SC7Labs
+GenericName=System Monitor
+Comment=Monitor per-core CPU load, GPU activity, temperatures and fan speeds
 Exec=sc7-vitals %f
 Icon=dev.sc7labs.vitals
 Terminal=false
 Categories=System;Monitor;X-COSMIC;
-Keywords=SC7Labs;COSMIC;CPU;GPU;memory;disk;inference;telemetry;
+Keywords=SC7Labs;COSMIC;CPU;GPU;memory;disk;processes;temperature;fans;telemetry;
 StartupWMClass=dev.sc7labs.vitals
 MimeType=application/x-sc7vitals;
 Actions=Settings;
