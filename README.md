@@ -12,9 +12,9 @@
 
 Track a busy process, check temperatures and see how a local model uses your GPU without leaving your files. SC7Vitals combines three native GTK monitoring panes with **stock COSMIC Files** in the upper right. Pause a graph to inspect the processes and counters at that moment, or open a saved recording to replay it later.
 
-![SC7Vitals with live processor graphs, per-core load, processes, memory, storage and COSMIC Files](assets/screenshots/workspace.png)
+![SC7Vitals with live GPU and CPU graphs, per-core load, temperatures, fan speeds, storage and COSMIC Files](assets/screenshots/workspace.png)
 
-*SC7Vitals 1.0.0 on a clean Pop!_OS COSMIC virtual desktop. The guest has two virtual CPUs and no physical temperature or fan sensors. Dashes indicate unavailable readings.*
+*SC7Vitals 1.0.0 on a workstation with a GeForce RTX 5070 Ti and Ryzen 9 9950X3D. This live view spans 30 seconds at the 100 ms setting. Process names are hidden and COSMIC Files shows the public guides in an isolated profile.*
 
 ## Install on Pop!_OS
 
