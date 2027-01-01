@@ -108,7 +108,7 @@ if [[ -n $2 ]]; then
     sway -c "$HOME/empty.conf" >"$HOME/sway.log" 2>&1 &
     server=$!
     trap 'kill -TERM "$server" 2>/dev/null || true; wait "$server" || true' EXIT
-    for _ in {1..80}; do
+    for _ in {1..300}; do
         sockets=("$XDG_RUNTIME_DIR"/sway-ipc.*.sock)
         displays=("$XDG_RUNTIME_DIR"/wayland-*)
         if [[ -S ${sockets[0]} && -S ${displays[0]} ]]; then break; fi
@@ -129,8 +129,9 @@ if [[ -n $2 ]]; then
         trap 'kill -TERM "$server" "$keyboard" "$pointer" 2>/dev/null || true; wait || true' EXIT
     fi
     gio open "$uri"
-    for _ in {1..80}; do
-        swaymsg -t get_tree -r > "$HOME/tree.json"
+    # The private desktop may need longer than the three seconds that swaymsg waits for an answer.
+    for _ in {1..300}; do
+        swaymsg -t get_tree -r > "$HOME/tree.json" || continue
         if grep -Eq '"app_id" *: *"dev.sc7labs.vitals"' "$HOME/tree.json"; then break; fi
         sleep 0.05
     done
@@ -150,7 +151,7 @@ PY
     # Ctrl+S in this private session must re-export the two captured frames,
     # demonstrating that the handler actually loaded the selected recording.
     wtype -s 200 -M ctrl -k s -m ctrl
-    for _ in {1..80}; do
+    for _ in {1..300}; do
         saved=("$docs/SC7Vitals"/*.sc7vitals)
         if [[ -s ${saved[0]} ]]; then break; fi
         sleep 0.05
@@ -211,7 +212,7 @@ PY
             wtype -s 500 -M ctrl -k v -m ctrl -s 300
         fi
         received="$HOME/incoming/${saved[0]##*/}"
-        for _ in {1..80}; do
+        for _ in {1..300}; do
             if [[ -s $received ]]; then break; fi
             sleep 0.05
         done
@@ -247,7 +248,7 @@ PY
         wtype -s 200 -M ctrl -k v -m ctrl -s 600
     fi
     wtype -s 100 -M ctrl -k s -m ctrl -s 300
-    for _ in {1..80}; do
+    for _ in {1..300}; do
         pasted="$docs/SC7Vitals/${other[0]##*/}"
         if [[ -s $pasted ]]; then break; fi
         sleep 0.05

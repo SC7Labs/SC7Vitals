@@ -57,7 +57,7 @@ def isolated_test():
             ["xvfb-run", "-a", "-s", f"-screen 0 {geometry}x24 -nolisten tcp",
              "dbus-run-session", "--config-file=" + str(bus), "--", sys.executable, "-B", "-c",
              "import window_tests; window_tests.exercise()", *sys.argv[1:]],
-            env=env, cwd=ROOT / "tests", check=True, timeout=80,
+            env=env, cwd=ROOT / "tests", check=True, timeout=300,
         )
 
 
@@ -72,7 +72,8 @@ class WindowTest:
         self.folder = Path.home() / "Documents Δ/SC7Vitals"
         self.captures = set()
 
-    def until(self, what, predicate, timeout=4):
+    # A hosted machine can need many seconds for the first window. Waiting costs a passing test nothing.
+    def until(self, what, predicate, timeout=20):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline and self.app.poll() is None:
             value = predicate()
@@ -451,7 +452,7 @@ class WindowTest:
         )
         self.main.send_event(event)
         self.d.sync()
-        assert self.app.wait(timeout=4) == 0, "Nonzero exit on window close"
+        assert self.app.wait(timeout=20) == 0, "Nonzero exit on window close"
         self.d.close()
         print("Window closed cleanly.")
 
@@ -497,7 +498,7 @@ def exercise():
         finally:
             if app.poll() is None:
                 app.terminate()
-                app.wait(timeout=4)
+                app.wait(timeout=20)
 
 
 if __name__ == "__main__":
