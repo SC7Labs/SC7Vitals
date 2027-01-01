@@ -1,33 +1,24 @@
-<p align="center"><img src="assets/icons/dev.sc7labs.vitals.svg" width="76" alt=""></p>
+![SC7Vitals monitoring panels with GPU and CPU timelines, processes, thermals, memory, drive capacity, per-core load and fan speeds](assets/screenshots/workspace.png)
 
-<h1 align="center">SC7Vitals</h1>
-<p align="center"><strong>Linux system monitoring for COSMIC</strong> · by <a href="https://sc7labs.dev">SC7Labs</a></p>
+# SC7Vitals
 
-<p align="center">
-  <a href="https://github.com/SC7Labs/SC7Vitals/releases/latest"><strong>Download the latest release</strong></a> ·
-  <a href="docs/DEPLOYMENT.md">Install</a> ·
-  <a href="docs/COMPATIBILITY.md">Compatibility</a> ·
-  <a href="docs/USER_GUIDE.md">User guide</a>
-</p>
+**Native Linux system monitoring for COSMIC** · by [SC7Labs](https://sc7labs.dev)
 
-SC7Vitals shows what your computer is doing, right next to your files. One window holds live graphs of the processor, graphics card, temperatures, fans, memory and drives, the busiest processes and **COSMIC Files**. Point at a spike to see which processes, cores, temperatures and fans belong to that moment, and save it even after it has happened.
+[**Download the latest release**](https://github.com/SC7Labs/SC7Vitals/releases/latest) · [Install](#install-on-pop_os) · [User guide](docs/USER_GUIDE.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-![SC7Vitals with live GPU and CPU graphs, per-core load, temperatures, fan speeds, storage and COSMIC Files](assets/screenshots/workspace.png)
+**12% total CPU load. One core at 95%.** In the capture above, the blue line in **CPU utilization** tracks the busiest core. On the right, **Per-core load** highlights the same core, **C15**. Hover over an earlier spike on either the CPU or GPU graph to see which processes were busy and how temperatures and fan speeds changed.
 
-*SC7Vitals 1.0.0 on a workstation with a GeForce RTX 5070 Ti and Ryzen 9 9950X3D. This live view spans 30 seconds at the 100 ms setting. Process names are hidden and COSMIC Files shows the public guides in an isolated profile.*
+*Monitoring panels from a 30-second capture at the 100 ms setting, arranged here without COSMIC Files and with numbered process labels. Drive capacity bars are available on `main`. The 1.0.2 packages predate this feature.*
 
 ## Highlights
 
-- **One moment across the panels.** Point at the CPU or GPU graph. A line marks the same recorded sample in both, and the processes, temperatures, per-core load and cooling switch to their readings at that moment. Shift+click takes memory and storage there too. [How it works](#follow-one-moment-through-the-panels)
-- **100 ms for every panel.** The fast settings also cover the process ranking, temperatures, fans and drives, not only the CPU and GPU graphs. 50 ms is available too.
-- **Save a spike after it happened.** The last 15 minutes stay in memory at every refresh rate, unless you turn on Economy. You do not have to start a recording first.
-- **Missing readings stay missing.** You see a dash and a gap in the graph, never a zero or a guess. Details shows how often each source really delivered.
-- **Your files in the same window.** The fourth pane is the COSMIC Files of your distribution. Documents open on your desktop. Clipboard and drag and drop work across the window border.
-- **Local and read-only.** SC7Vitals runs under your account without root. It contains no network client and does not control any hardware.
+- **Follow a spike across panels.** Hover to compare readings at the same instant. **Shift+click** pauses every monitoring panel there, including Memory and Storage. [Try it step by step](#follow-one-moment-through-the-panels).
+- **See the last 15 minutes.** Even with a 30-second graph on screen, you can expand the range and save an event after it happens. Economy mode keeps only the visible range.
+- **Choose the view.** Use the four-pane workspace alongside COSMIC Files or open a standalone dashboard. Switch the main graph, choose a GPU or replace the CPU graph with a per-core heatmap.
+- **Check how fresh a reading is.** The 100 ms and 50 ms presets request updates across all panels. **Ctrl+I** shows the rates the hardware actually delivers. Missing readings leave gaps in the graphs.
+- **Run locally.** SC7Vitals reads system counters under your account and leaves hardware settings alone. You can monitor the machine offline without root access or a separate server.
 
 ## Install on Pop!_OS
-
-[Version 1.0.2](RELEASE_NOTES.md) keeps your existing refresh interval, startup preference and Files folder. You can still open recordings from earlier 1.0 releases.
 
 1. Download the [AMD64 Debian package](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.2/sc7vitals_1.0.2_amd64.deb) and [verify its checksum](docs/DEPLOYMENT.md#install-one-copy).
 2. Double-click the package in Files. Select **Install** in COSMIC Store and review the authorization prompt.
@@ -35,44 +26,48 @@ SC7Vitals shows what your computer is doing, right next to your files. One windo
 
 For a single account, extract the [Linux x86-64 archive](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.2/SC7Vitals-1.0.2-x86_64-unknown-linux-gnu.tar.gz) and run `./install.sh` in the extracted folder without sudo. Keep that folder for removal. Choose one installation method.
 
+**Upgrading?** [Version 1.0.2](RELEASE_NOTES.md) keeps your refresh interval, startup preference and Files folder. You can still open recordings from earlier 1.0 releases.
+
 The primary target is **Pop!_OS 26.04 x86-64 with COSMIC on Wayland**. The packages include the workspace compositor, control client and clipboard bridge. Other COSMIC distributions are best effort. Other desktops and architectures are community-supported. Check [platform and hardware coverage](docs/COMPATIBILITY.md) for the tested boundaries.
 
 ## The workspace
 
-The default view divides one window into four equal panes.
+The default workspace divides one window into four equal panes. The status bar shows uptime, the busiest component or an active alert, and the time of the selected sample.
 
-| Pane | What it shows |
+| Pane | What you can see |
 | --- | --- |
-| Top left | **GPU utilization** with load, memory activity, VRAM, power, clocks and fan. **Processes** lists the eight busiest with CPU share and resident memory, and below them the PCIe traffic of the card. |
-| Top right | **COSMIC Files** |
-| Bottom left | **CPU utilization** with total load, busiest core and average clock. **Thermals** gives each readable temperature its own history: CPU, CCDs, GPUs, drives, mainboard, memory modules and network chips. |
-| Bottom right | **Memory** with RAM, swap, compressed memory (ZRAM) and memory pressure. **Storage** with read and write rates and, for each drive, used and total space with a bar¹, busy time, latency and temperature. **Per-core load** with a history for each of up to 32 physical cores. **Cooling** with CPU and GPU temperature, GPU fan and the speed of each running board fan. |
+| Top left | **GPU utilization** shows load, memory activity, VRAM, power, clocks and fan speed. **Processes** ranks the eight busiest processes by CPU use and shows their resident memory. The graph below tracks GPU PCIe traffic. |
+| Top right | **COSMIC Files** opens documents in your usual desktop applications. Clipboard sharing and drag and drop work across the workspace border. |
+| Bottom left | **CPU utilization** compares total load with the busiest core and shows the average clock. **Thermals** plots readings from the CPU, CCDs, GPUs, drives, motherboard, memory and network chips. |
+| Bottom right | **Memory** shows RAM, swap, ZRAM and memory pressure. **Storage** tracks drive activity and space. **Per-core load** plots up to 32 physical cores. **Cooling** pairs CPU and GPU temperatures with GPU and motherboard fan speeds. |
 
-The line at the top shows the state, the busiest part or an active alert, and how long Linux has been running since boot. Click a panel for more detail.
+### Adjust the layout
 
-Without a Wayland session or COSMIC Files, SC7Vitals opens a single window with a large main graph instead. `sc7-vitals --dashboard` selects it directly. This view has no process list, Thermals panel or Files pane.
-
-¹ On `main` after version 1.0.2. The packages of 1.0.2 do not have it yet.
+- **Switch the main graph.** Choose **Auto focus** or **Graphics** to keep the GPU above the CPU. Choose **Overview**, **Processor**, **Memory** or **Storage** to put a different graph in the top left.
+- **Choose the panels.** Press **Ctrl+,** to open Settings. Under **Dashboard panels**, toggle the CPU, GPU, memory and storage panels or switch to a per-core heatmap. Panels stack as the window narrows. **Ctrl+G** switches between automatic scaling and a fixed 0–100% scale.
+- **Use a standalone monitor.** Run `sc7-vitals --dashboard` for a single window without Files, Processes or the Thermals panel. **Auto focus** follows the busiest resource in this view. SC7Vitals also uses this layout when Wayland or COSMIC Files is unavailable.
 
 ### Space on each drive
 
-Used and total space come from the mounted filesystems. Each one counts once for the drive that holds it, also on encrypted (LUKS) and logical (LVM) volumes and when it is mounted several times. A filesystem that spans several drives is not assigned to any of them. If nothing on a drive can be read, for example because its volume is locked, the panel shows a dash and the size of the drive. The bar turns red at 95%.
+**Storage** shows total read and write rates, plus busy time, request latency and temperature for each drive. On `main`, a second line shows used and total GiB and the percentage full. The bar turns red at 95%. Capacity updates every five seconds, even at the 100 ms setting.
+
+SC7Vitals counts each mounted filesystem once, including encrypted (LUKS) and logical (LVM) volumes. It skips filesystems that span multiple drives. If a drive has no readable filesystem, as with a locked volume, you see a dash and the drive size.
 
 ## Follow one moment through the panels
 
 1. **Point** at the CPU or GPU utilization graph. A vertical line snaps to the nearest recorded sample in both graphs. The figures beside them show that sample, and the line at the top shows its time to the millisecond.
 2. **Processes, Thermals, Per-core load and Cooling** follow without a line of their own. Their values switch to the selected moment and their graphs end there.
-3. **Shift+click** pauses at that sample and takes every pane to it, including Memory and Storage. While paused, **←** and **→** step through single samples.
+3. **Shift+click** pauses all monitoring panels at that sample, including Memory and Storage. While paused, **←** and **→** step through single samples.
 
-Pointing works live, paused and in a recording. Both graphs have to be visible, so keep the main graph on **Auto focus** or **Graphics** and the per-core heat map off. In the single window, the large main graph selects the moment for Per-core load and Cooling.
+You can inspect a moment live, while paused or during replay. Both graphs have to be visible, so keep the main graph on **Auto focus** or **Graphics** and the per-core heatmap off. In the single window, the large main graph selects the moment for Per-core load and Cooling.
 
 ## Refresh and history
 
 | Setting | CPU and GPU | Other panels |
 | --- | --- | --- |
 | Default | 300 ms | 500 ms |
-| 50, 100 or 500 ms | the same | the same |
-| 1, 2 or 5 s | the same | the same, with a new process ranking about every 3 to 5 s |
+| 50, 100 or 500 ms | Selected interval | Selected interval |
+| 1, 2 or 5 s | Selected interval | Selected interval, with a new process ranking about every 3 to 5 s |
 
 These are request rates. A driver can answer more slowly or repeat a value. GPU, system counters and temperatures are read separately, so a slow driver does not hold up the others. A source that answers too late leaves a gap in that sample and is named at the top. **Ctrl+I** lists the measured rates.
 
@@ -96,7 +91,8 @@ An alert appears when the CPU reaches 90 °C or a GPU 85 °C, when either is lim
 - Open a recording with **Ctrl+O** or a double-click, or paste or drop it on a monitoring pane. All graphs, details and pointer functions work as in the live view.
 - **B** sets a bookmark, **[** and **]** jump between them.
 - **Ctrl+E** saves a redacted copy. Process names and IDs and device names are replaced by numbered aliases, and times start at zero. Measured numbers stay, so the copy is not anonymous.
-- `--hide-pids` hides process names and IDs on screen and in images.
+
+**Sharing a screenshot?** Start a new session with `sc7-vitals --hide-pids` to mask process names and IDs on screen and in images. The Files pane still shows its contents. Crop it out, or use `sc7-vitals --dashboard --hide-pids` to capture the standalone view.
 
 Recordings are JSON files that only your account can read. They contain process and device information. Review [privacy and recording guidance](docs/USER_GUIDE.md#permissions-and-privacy) before sharing one.
 
@@ -111,13 +107,13 @@ Recordings are JSON files that only your account can read. They contain process 
 
 ## Settings and keys
 
-**Ctrl+,** opens Settings: appearance, refresh, primary GPU (automatic or fixed), visible panels, a per-core heat map in place of the CPU graph, load scale, clipboard sharing, startup, the Files folder, Economy and idle sampling.
+**Ctrl+,** opens Settings. Choose the appearance, refresh interval, primary GPU (automatic or fixed), visible panels, heatmap, load scale, clipboard sharing, startup, Files folder, Economy and idle sampling.
 
 | Key | Action |
 | --- | --- |
 | **Space** | Pause and resume, or leave a recording for the live view |
 | **←** **→** **Home** **End** | Move through paused samples or a recording |
-| **Ctrl+0** to **Ctrl+5** | Main graph: Auto focus, Overview, Processor, Graphics, Memory, Storage |
+| **Ctrl+0** to **Ctrl+5** | Select Auto focus, Overview, Processor, Graphics, Memory or Storage |
 | **Ctrl+G** | Automatic or fixed 0–100% load scale |
 | **Ctrl+I** **Ctrl+T** **Ctrl+L** | Sample details, thermal history, alerts and events |
 | **Ctrl+S** **Ctrl+E** **Ctrl+O** **Ctrl+V** | Save, save redacted, open, paste a recording |
@@ -125,7 +121,7 @@ Recordings are JSON files that only your account can read. They contain process 
 | **F6** **Shift+F6** **Enter** **Escape** | Select a panel, open its details, go back |
 | **F1** | Version and license |
 
-The selected panel is described to screen readers.
+Screen readers announce the selected panel.
 
 ## Command line
 
@@ -153,7 +149,7 @@ The selected panel is described to screen readers.
 | PCIe traffic, limiting by power or heat | Yes | No | No |
 | Processes on the GPU | Compute and graphics | Compute | No |
 
-NVIDIA readings use the NVML library of the installed driver. AMD and Intel readings use kernel files. Every value is optional: a dash means that the driver, the kernel or your permissions do not provide it. Intel graphics and neural accelerators have not been checked on a physical device. See [platform and hardware coverage](docs/COMPATIBILITY.md) for what was tested.
+NVIDIA readings use the NVML library of the installed driver. AMD and Intel readings use kernel files. A dash means that the driver, the kernel or your permissions do not provide it. Intel graphics and neural accelerators have not been checked on a physical device. See [platform and hardware coverage](docs/COMPATIBILITY.md) for what was tested.
 
 ## More
 
