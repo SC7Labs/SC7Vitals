@@ -33,7 +33,7 @@ Open **SC7Vitals** in the App Library. The top left shows graphics and busy proc
 - For the single-window monitor, run `sc7-vitals --dashboard`. If your per-user bin folder is outside PATH, use `~/.local/bin/sc7-vitals` in place of `sc7-vitals` throughout this guide.
 - Optional hardware and driver counters differ between systems. Check [troubleshooting](#troubleshooting) if a panel has no readings.
 
-Use **Auto focus** to follow changing system load. To keep the main graph on one part of the system, choose **Processor**, **Graphics**, **Memory** or **Storage**. Choose **Overview** to return to a general view.
+In the workspace, **Auto focus** and **Graphics** show the GPU graph at the top left. **Overview**, **Processor**, **Memory** and **Storage** replace it with a graph of that subject. In the single window, **Auto focus** follows the part of the system under most load.
 
 In Settings, expand **Files folder and resource use** to choose the starting folder or slow sampling while idle. Leave the folder blank for Home. You can also open Settings with `sc7-vitals --settings`.
 
@@ -47,22 +47,23 @@ The status bar shows how long Linux has been running since the last boot, includ
 
 ## Refresh and history
 
-The initial refresh targets are 300 ms for CPU and GPU and 500 ms for secondary graphs. The 100 ms and 50 ms presets request faster updates. Hardware refresh and paint timing vary. In the live desktop interface, use these options in Settings or at launch.
+The initial refresh targets are 300 ms for CPU and GPU and 500 ms for secondary graphs. The 100 ms and 50 ms presets request faster updates for every panel, including processes, temperatures, fans and drives. Hardware refresh and paint timing vary. In the live desktop interface, use these options in Settings or at launch.
 
 | Option | Effect |
 | --- | --- |
 | `--economy` | Keep CPU and GPU graphs at the chosen refresh interval. Secondary panels and fast PCIe sampling use a 500 ms minimum. Allow at least one second between process inventories, fan readings and power cap checks. Retain only the selected live range. Increasing the range later cannot recover older discarded samples. |
 | `--idle-sampling` | Reduce fast sampling to one update per second after 60 seconds without dashboard input. Dashboard interaction restores the selected cadence. Input inside Files can leave the dashboard idle. |
 
-The dashboard can also reduce fast polling when it stops painting. With Economy off and update intervals above 500 ms, NVIDIA process and fan inventories are reused for up to about three seconds at 1 Hz. Check reading ages in Details. Disable Economy and idle sampling when inspecting short changes in process memory or fans. Save history before changing the sampling schedule.
+Sampling also drops to once per second when no monitoring pane has been drawn for three seconds. With Economy off and update intervals above 500 ms, NVIDIA process and fan inventories are reused for up to about three seconds at 1 Hz. Check reading ages in Details. Disable Economy and idle sampling when inspecting short changes in process memory or fans. Save history before changing the sampling schedule.
 
 ## Read the lower-right pane
 
-Choose **Auto focus** to see **Memory** and **Storage** on the left and **Per-core load** and **Cooling** on the right.
+**Memory** and **Storage** are on the left, **Per-core load** and **Cooling** on the right.
 
+- **Storage** lists the busy time, request latency and temperature of each drive. The line below shows used and total space in GiB, the percentage and a bar. Space comes from the mounted filesystems and is read every five seconds. Each filesystem counts once for the drive that holds it, also on encrypted (LUKS) and logical (LVM) volumes or when it is mounted several times. A filesystem that spans several drives is not assigned to any of them. A drive without a readable filesystem, such as a locked volume, shows a dash and its size. The bar turns red at 95%.
 - **Per-core load** plots up to 32 physical cores on a shared 0–100% scale. Blue highlights the busiest active core or cores. Select the graph for socket, core and thread readings.
-- **Cooling** shows CPU and GPU temperatures alongside the GPU fan reading and motherboard fan speeds. Depending on the driver, the GPU fan reports a percentage or RPM. The graph shows running board fans first. Select **Cooling** to inspect every reported channel, including stopped fans and unavailable readings.
-- **Thermals** in the neighboring pane shows temperature histories. Press **Ctrl+T** for the full sensor list. A CPU reading such as **Tctl** is a temperature in °C. Compare it with the load graph to see how heat changes as the processor gets busier.
+- **Cooling** shows CPU and GPU temperatures alongside the GPU fan reading and motherboard fan speeds. Depending on the driver, the GPU fan reports a percentage or RPM. While a board fan is running, only running fans are listed. Select **Cooling** to inspect every reported channel, including stopped fans and unavailable readings.
+- **Thermals** in the neighboring pane shows temperature histories. Press **Ctrl+T** for the full sensor list. A sensor that misses a reading shows a dash and keeps its row for 30 seconds. A CPU reading such as **Tctl** is a temperature in °C. Compare it with the load graph to see how heat changes as the processor gets busier.
 
 ## Inspect an event
 
@@ -82,7 +83,7 @@ Use these shortcuts with a telemetry pane focused. COSMIC Files keeps its normal
 | **Ctrl+O**, **Ctrl+V** | Open a recording or paste a copied file from Files |
 | **Ctrl+Shift+C** | Toggle clipboard sharing between the workspace and desktop |
 
-Hover on a CPU or GPU graph to compare process rankings and heat at that instant. Shift+click pins a point. Select a timeline position to set the end of the visible history before saving. Files can open recordings by double-click, copy and paste or drag and drop. The application registers `*.sc7vitals` as `application/x-sc7vitals`.
+In the workspace, point at the CPU or GPU graph to mark the same recorded sample in both. Processes, temperatures, per-core load and cooling show their readings at that moment. Shift+click pauses there and takes every pane to that sample, including memory and storage. Select a timeline position to set the end of the visible history before saving. Double-click a recording in Files to open it in its own window. Paste it or drop it on a monitoring pane to open it there. The application registers `*.sc7vitals` as `application/x-sc7vitals`.
 
 ## Reading the counters
 
@@ -92,7 +93,7 @@ Check Details for per-interface receive and transmit rates, motherboard fan spee
 
 NVIDIA telemetry uses optional NVML. AMD and Intel telemetry use the available DRM and hwmon interfaces. Per-process GPU memory, current negotiated PCIe generation and lane count, PCIe traffic, power limits and thermal restrictions require driver support. A process can appear in both graphics and compute lists. A reported allocation can persist during idle time.
 
-A dash means a reading is missing or warming up. Zero is a measurement. An approximation mark identifies calculated values. Check sample ages before comparing counters. A timeout or disabled source can leave data unavailable. Temperature and activity alerts are observation aids. Consult the hardware vendor for device limits.
+A dash means a reading is missing or warming up. Zero is a measurement. An approximation mark identifies calculated values. Check sample ages before comparing counters. A source that answers too late leaves its data out of that sample. Temperature and activity alerts are observation aids. Consult the hardware vendor for device limits.
 
 ## Troubleshooting
 

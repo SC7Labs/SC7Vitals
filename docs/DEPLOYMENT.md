@@ -56,7 +56,7 @@ The first command is an optional read-only check. Installation repeats it automa
 
 ### Check your desktop
 
-Open **SC7Vitals** in the App Library. Look for stock Files at the top right. Select **Auto focus** to check [per-core load and cooling](USER_GUIDE.md#read-the-lower-right-pane) at the bottom right. Open a test document and confirm that your usual viewer opens on the desktop. Press **Ctrl+,** in a monitoring panel to adjust refresh, startup at login, clipboard sharing and the starting folder. Use **Ctrl+S** to save a sample and open it again from Files. Check the [user guide](USER_GUIDE.md) before sharing a recording.
+Open **SC7Vitals** in the App Library. Look for stock Files at the top right. Check [storage, per-core load and cooling](USER_GUIDE.md#read-the-lower-right-pane) at the bottom right. Open a test document and confirm that your usual viewer opens on the desktop. Press **Ctrl+,** in a monitoring panel to adjust refresh, startup at login, clipboard sharing and the starting folder. Use **Ctrl+S** to save the visible history and open it again from Files. Check the [user guide](USER_GUIDE.md) before sharing a recording.
 
 ## Adjustments
 
@@ -68,7 +68,7 @@ Open **SC7Vitals** in the App Library. Look for stock Files at the top right. Se
 | Terminal cannot find Vitals | Use `~/.local/bin/sc7-vitals` for the per-user install or `/usr/bin/sc7-vitals` for the Debian package. The App Library entry uses an absolute path. |
 | Files opens at Home | Choose a readable starting folder in Settings and reopen Vitals. Paths that no longer exist fall back to Home. |
 | Missing GPU, temperatures or fan speeds | Check driver support and readable counters under the normal desktop account. Some boards expose no RPM. **Ctrl+I** shows actual refresh rates. Do not run Vitals as root. |
-| High load on a smaller system | Start with the default 300 / 500 ms settings. Try Economy, a shorter history or slower refresh. Fast presets cannot make a sensor deliver fresh data sooner. |
+| High load on a smaller system | Start with the default 300 / 500 ms settings. Try Economy or slower refresh. Fast presets cannot make a sensor deliver fresh data sooner. |
 | Edited file or receipt warning | Keep the original files and inspect the reported location. Use dedicated Vitals settings and bookmark folders. Links to another app’s folders are refused. Use the same XDG directories and matching uninstaller. Back up any manual edits before restoring an owned file. |
 | Clipboard sharing unavailable | Check that the desktop supports the Wayland clipboard protocol. Press **Ctrl+Shift+C** to toggle sharing. Try opening the document directly in Files. |
 
