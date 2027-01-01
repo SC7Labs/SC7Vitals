@@ -225,8 +225,12 @@ class WindowTest:
         for ch in path.name:
             self.key(chooser, "period" if ch == "." else ch)
         offset = len(self.log.read_text())
-        time.sleep(.4)  # GTK resolves location entry matches asynchronously.
-        self.key(chooser, "Return")
+        # GTK resolves location entry matches asynchronously and drops a Return that
+        # arrives before. A slow machine needs more than one.
+        for patience in (.4, 1, 2, 4):
+            time.sleep(patience)
+            if chooser in self.windows():
+                self.key(chooser, "Return")
         self.until("close file chooser", lambda: chooser not in self.windows())
         self.until("open event fixture", lambda: "frame_ms=7900\n" in self.log.read_text()[offset:])
         self.key(self.main, "Home")
