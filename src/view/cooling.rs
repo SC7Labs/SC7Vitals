@@ -29,7 +29,18 @@ impl Paint<'_> {
         let p = self.p;
         let cpu = &self.f.system.cpu;
         let gpu = self.f.gpu(self.id);
-        let fans = &self.f.system.fans;
+        // A fan keeps its place while a reading is missing. Its value shows a dash.
+        let listed = self.steady(|f| !f.system.fans.is_empty());
+        let fans: Vec<_> = (listed.system.fans.iter().enumerate())
+            .map(|(i, fan)| Fan {
+                name: fan.name.clone(),
+                rpm: fan.rpm.or_else(|| {
+                    recent(self.h, self.f)
+                        .find_map(|f| speed(f, i, &fan.name))
+                        .map(|rpm| rpm as u32)
+                }),
+            })
+            .collect();
         let active = fans.iter().filter(|v| v.rpm > Some(0)).count();
         let tag = if fans.is_empty() {
             "No board fan data".into()
@@ -123,7 +134,7 @@ impl Paint<'_> {
         // Do not fill spare space with arbitrary unused board headers. When
         // no fan is running keep the zero and unavailable states visible.
         let rows = visible_fans(
-            fans,
+            &fans,
             if active == 0 {
                 slots
             } else {
@@ -137,7 +148,7 @@ impl Paint<'_> {
             let center = y + top + 2. + row * (i as f64 + 0.5);
             let name = fan.name.strip_prefix("NCT6687 · ").unwrap_or(&fan.name);
             self.fit(rect(x, center + 5., w * 0.36, 0.), 14., p.soft, false, name);
-            let value = fmt(fan.rpm.map(f64::from), 0, " RPM");
+            let value = fmt(speed(self.f, index, &fan.name), 0, " RPM");
             self.right(x + w, center + 5., 14., p.ink, &value);
 
             let band = rect(x + w * 0.38, center - row * 0.3, w * 0.62 - 92., row * 0.6);

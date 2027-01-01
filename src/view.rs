@@ -313,6 +313,19 @@ pub fn layout(width: i32, height: i32, p: &Preferences) -> Layout {
         height: (h * k).round() as i32,
     }
 }
+/// A row stays this long after its last reading.
+const KEEP_ROW_MS: u64 = 30_000;
+
+/// Earlier samples whose rows still belong to `f`, newest first.
+fn recent<'a>(h: &'a History, f: &'a Frame) -> impl Iterator<Item = &'a Frame> {
+    let before = h.frames.partition_point(|x| x.elapsed_ms < f.elapsed_ms);
+    h.frames
+        .range(..before)
+        .rev()
+        .take_while(|x| f.elapsed_ms - x.elapsed_ms <= KEEP_ROW_MS)
+        .map(AsRef::as_ref)
+}
+
 struct Paint<'a> {
     c: &'a Context,
     p: Palette,
@@ -346,6 +359,16 @@ fn temp(n: Option<f64>) -> String {
 fn gib(n: Option<u64>) -> Option<f64> {
     n.map(|v| v as f64 / 1073741824.)
 }
+/// Used and total space in the same unit, for example 671 / 908 GiB.
+fn space(used: Option<u64>, total: Option<u64>) -> String {
+    let (scale, digits, unit) = match total {
+        Some(n) if n >= 10 << 40 => (1024., 1, " TiB"),
+        Some(n) if n < 100 << 30 => (1., 1, " GiB"),
+        _ => (1., 0, " GiB"),
+    };
+    let amount = |n, unit| fmt(gib(n).map(|v| v / scale), digits, unit);
+    format!("{} / {}", amount(used, ""), amount(total, unit))
+}
 fn rate(n: Option<f64>) -> String {
     fmt(n.map(|x| x / 1048576.), 1, " MiB/s")
 }
@@ -370,6 +393,17 @@ pub(crate) fn clock(ms: u64) -> String {
         .and_then(|d| d.format("%H:%M:%S").ok())
         .map(|s| s.to_string())
         .unwrap_or_default()
+}
+
+impl<'a> Paint<'a> {
+    /// This sample, or the latest one that lists any of these rows. A source that answers too late
+    /// leaves one sample empty. The panel then shows dashes and keeps its layout.
+    fn steady(&self, listed: impl Fn(&Frame) -> bool) -> &'a Frame {
+        std::iter::once(self.f)
+            .chain(recent(self.h, self.f))
+            .find(|f| listed(f))
+            .unwrap_or(self.f)
+    }
 }
 
 impl Paint<'_> {
@@ -792,6 +826,97 @@ pub fn png(path: &Path, w: i32, h: i32, history: &History, p: &Preferences) -> R
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sc7_vitals::system::{Disk, Fan};
+
+    /// The pixel lines of one panel for the last sample.
+    pub(super) fn painted(
+        w: i32,
+        h: i32,
+        history: &History,
+        draw: impl Fn(&Paint, Rect),
+    ) -> Vec<Vec<u8>> {
+        let mut surface = cairo::ImageSurface::create(cairo::Format::ARgb32, w, h).unwrap();
+        {
+            let c = Context::new(&surface).unwrap();
+            let prefs = Preferences::default();
+            let paint = Paint {
+                c: &c,
+                p: colors(false),
+                h: history,
+                f: history.last().unwrap(),
+                prefs: &prefs,
+                id: "",
+                group: Refresh::Other,
+                focus: Focus::Auto,
+            };
+            draw(&paint, rect(0., 0., w as f64, h as f64));
+            c.status().unwrap();
+        }
+        surface.flush();
+        let stride = surface.stride() as usize;
+        let data = surface.data().unwrap();
+        data.chunks(stride).map(<[u8]>::to_vec).collect()
+    }
+
+    fn storage_and_fans(late: bool) -> History {
+        let mut h = History::default();
+        for step in 0..50 {
+            let mut f = Frame {
+                elapsed_ms: step * 100,
+                ..Default::default()
+            };
+            if !late || step < 49 {
+                f.system.disks = ["nvme0n1", "nvme1n1", "sda"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, name)| Disk {
+                        name: name.into(),
+                        capacity_bytes: Some(1000 << 30),
+                        fs_used_bytes: (i != 2).then_some((700 + 280 * i as u64) << 30),
+                        fs_total_bytes: (i != 2).then_some(990 << 30),
+                        busy_pct: Some(((step + i as u64) % 3) as f64),
+                        read_bps: Some(1e6),
+                        ..Default::default()
+                    })
+                    .collect();
+                f.system.fans = (1..=3)
+                    .map(|i| Fan {
+                        name: format!("Fan #{i}"),
+                        rpm: Some(900 * i),
+                    })
+                    .collect();
+            }
+            h.add(f);
+        }
+        h
+    }
+
+    #[test]
+    fn a_late_answer_keeps_the_rows_of_storage_and_cooling() {
+        let (whole, late) = (storage_and_fans(false), storage_and_fans(true));
+        let storage = |h| painted(392, 218, h, |d, r| d.storage(r));
+        let cooling = |h| painted(392, 218, h, |d, r| d.cooling(r));
+        // Names and capacity bars stay. The readings beside them turn into dashes.
+        for (a, b, lines, width) in [
+            (storage(&whole), storage(&late), 64..176, 150),
+            (cooling(&whole), cooling(&late), 100..218, 140),
+        ] {
+            assert_ne!(a, b);
+            for y in lines {
+                assert_eq!(a[y][..width * 4], b[y][..width * 4], "line {y}");
+            }
+        }
+    }
+
+    #[test]
+    fn space_uses_one_unit_for_both_numbers() {
+        let gib = |n: u64| Some(n << 30);
+        assert_eq!(space(gib(671), gib(908)), "671 / 908 GiB");
+        assert_eq!(space(gib(3), gib(8)), "3.0 / 8.0 GiB");
+        assert_eq!(space(gib(2048), gib(20480)), "2.0 / 20.0 TiB");
+        assert_eq!(space(None, gib(932)), "— / 932 GiB");
+        assert_eq!(space(None, None), "— / —");
+    }
     use sc7_vitals::config::PANELS;
     #[test]
     fn uptime_counts_hours_across_days_without_wrapping() {

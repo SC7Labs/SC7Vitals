@@ -217,6 +217,8 @@ impl<'a> Aliases<'a> {
         Disk {
             name: self.label("Drive", &d.name),
             capacity_bytes: d.capacity_bytes,
+            fs_used_bytes: d.fs_used_bytes,
+            fs_total_bytes: d.fs_total_bytes,
             read_bps: d.read_bps,
             write_bps: d.write_bps,
             busy_pct: d.busy_pct,
