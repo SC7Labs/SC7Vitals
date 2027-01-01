@@ -10,7 +10,7 @@
   <a href="docs/USER_GUIDE.md">User guide</a>
 </p>
 
-SC7Vitals shows what your computer is doing, right next to your files. One window holds live graphs of the processor, graphics card, temperatures, fans, memory and drives, the busiest processes and **COSMIC Files**. Point at a spike to see what every part was doing at that moment, and save it even after it has happened.
+SC7Vitals shows what your computer is doing, right next to your files. One window holds live graphs of the processor, graphics card, temperatures, fans, memory and drives, the busiest processes and **COSMIC Files**. Point at a spike to see which processes, cores, temperatures and fans belong to that moment, and save it even after it has happened.
 
 ![SC7Vitals with live GPU and CPU graphs, per-core load, temperatures, fan speeds, storage and COSMIC Files](assets/screenshots/workspace.png)
 
@@ -18,7 +18,7 @@ SC7Vitals shows what your computer is doing, right next to your files. One windo
 
 ## Highlights
 
-- **One moment in every graph.** Point at the CPU or GPU graph. A line marks the same recorded sample in both, and the processes, temperatures, per-core load and cooling switch to their readings at that moment. [How it works](#follow-one-moment-through-the-graphs)
+- **One moment across the panels.** Point at the CPU or GPU graph. A line marks the same recorded sample in both, and the processes, temperatures, per-core load and cooling switch to their readings at that moment. Shift+click takes memory and storage there too. [How it works](#follow-one-moment-through-the-panels)
 - **100 ms for every panel.** The fast settings also cover the process ranking, temperatures, fans and drives, not only the CPU and GPU graphs. 50 ms is available too.
 - **Save a spike after it happened.** The last 15 minutes stay in memory at every refresh rate, unless you turn on Economy. You do not have to start a recording first.
 - **Missing readings stay missing.** You see a dash and a gap in the graph, never a zero or a guess. Details shows how often each source really delivered.
@@ -58,7 +58,7 @@ Without a Wayland session or COSMIC Files, SC7Vitals opens a single window with 
 
 Used and total space come from the mounted filesystems. Each one counts once for the drive that holds it, also on encrypted (LUKS) and logical (LVM) volumes and when it is mounted several times. A filesystem that spans several drives is not assigned to any of them. If nothing on a drive can be read, for example because its volume is locked, the panel shows a dash and the size of the drive. The bar turns red at 95%.
 
-## Follow one moment through the graphs
+## Follow one moment through the panels
 
 1. **Point** at the CPU or GPU utilization graph. A vertical line snaps to the nearest recorded sample in both graphs. The figures beside them show that sample, and the line at the top shows its time to the millisecond.
 2. **Processes, Thermals, Per-core load and Cooling** follow without a line of their own. Their values switch to the selected moment and their graphs end there.
