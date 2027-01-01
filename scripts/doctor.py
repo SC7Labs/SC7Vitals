@@ -13,7 +13,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = Path("/usr/bin/cosmic-files")
-WLROOTS = "libwlroots.so.12"
+WLROOTS = "libwlroots-0.20.so"
 PAYLOAD = ("release/sc7-vitals", "workspace/sway", "workspace/swaymsg",
            "workspace/clipboard-bridge", "workspace/" + WLROOTS)
 MACHINES = {"x86_64": 62, "aarch64": 183, "riscv64": 243}

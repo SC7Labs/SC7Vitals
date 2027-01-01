@@ -95,7 +95,7 @@ class DebianPackage(unittest.TestCase):
         self.assertEqual(str(exe.readlink()), "../lib/sc7-vitals/sc7-vitals")
         workspace = usr / "lib/sc7-vitals/workspace"
         self.assertEqual({p.name for p in workspace.iterdir()}, {
-            "sway", "swaymsg", "libwlroots.so.12", "config", "session.py", "clipboard-bridge", "NOTICES.txt"})
+            "sway", "swaymsg", "libwlroots-0.20.so", "config", "session.py", "clipboard-bridge", "NOTICES.txt"})
         docs = usr / "share/doc/sc7vitals"
         for name in ("copyright", "COPYRIGHT-library.html", "THIRD_PARTY_NOTICES.txt", "NOTICES.txt",
                      "SECURITY.md", "RELEASE_NOTES.md", "docs/USER_GUIDE.md", "docs/DEPLOYMENT.md"):

@@ -97,12 +97,12 @@ def notices(work: Path):
     for text, names in protocols.items():
         section(", ".join(names), text)
 
-    # These two KDE protocol definitions carry their own LGPL-2.1-or-later
-    # notice. Supply the unmodified XML used by wayland-scanner as well.
+    # This KDE protocol definition carries its own LGPL-2.1-or-later notice.
+    # Supply the unmodified XML used by wayland-scanner as well.
     license_path = Path(os.environ.get("LGPL21_PATH", "/usr/share/common-licenses/LGPL-2.1"))
     section("LGPL 2.1", license_path.read_text())
-    for name in ("sway/protocols/idle.xml", "wlroots/protocol/server-decoration.xml"):
-        section(name + " (source)", inputs[name].read_text())
+    name = "wlroots/protocol/server-decoration.xml"
+    section(name + " (source)", inputs[name].read_text())
 
 
 if __name__ == "__main__":

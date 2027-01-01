@@ -14,7 +14,7 @@ if [[ ! -x $binary ]]; then
     echo "Build sc7-vitals first with cargo build --locked" >&2
     exit 1
 fi
-workspace_files=("$root"/target/workspace/{sway,swaymsg,libwlroots.so.12,clipboard-bridge,NOTICES.txt})
+workspace_files=("$root"/target/workspace/{sway,swaymsg,libwlroots-0.20.so,clipboard-bridge,NOTICES.txt})
 for part in "${workspace_files[@]}"; do
     if [[ ! -s $part ]]; then
         echo "Missing $part. Build the Wayland workspace first with workspace/build.sh" >&2

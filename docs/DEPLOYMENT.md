@@ -105,7 +105,7 @@ Upgrading from 1.0.0 or 1.0.1 to 1.0.2 with the same installation method keeps y
 ### Per-user archive
 
 - **Upgrade** by extracting the new package into its own folder and running `./install.sh` under the same account and XDG paths. Keep the new folder for removal. Existing preferences, bookmarks, recordings and login choices stay in place.
-- **Roll back** by running the compatible older archive's `./install.sh` in its extracted folder. If it cannot read the current receipt, use the current version's `./uninstall.sh` first. Restore your login choice after reinstalling. Previews through 0.2.0-rc.3 require the uninstall step and a system `swaymsg`. Older versions may have smaller recording limits.
+- **Roll back** by running the compatible older archive's `./install.sh` in its extracted folder. If it cannot read the current receipt, use the current version's `./uninstall.sh` first. Restore your login choice after reinstalling. Releases through 1.0.2 use wlroots 0.17 and need the uninstall step. Previews through 0.2.0-rc.3 require the uninstall step and a system `swaymsg`. Older versions may have smaller recording limits.
 - **Remove** by running `./uninstall.sh` from the matching package. It removes owned files and a recognized Vitals login entry while preserving recordings and preferences. If ownership checks fail, back up any edits and inspect the affected paths.
 
 ### Checking the running workspace
@@ -131,7 +131,7 @@ Run the following commands in the extracted source tree.
 ./install.sh
 ```
 
-The check reads the local toolchain, development packages and license inputs without fetching or building. The setup expects Wayland server 1.22+, wayland-protocols 1.32+, libdrm 2.4.114+, Pixman 0.42+ and xkbcommon 1.5+. Set `MESON` to an executable path if necessary. Set `LGPL21_PATH` to a complete copy of LGPL 2.1 when your distribution lacks the common-licenses file. To limit parallel work, use `JOBS=2 CARGO_BUILD_JOBS=2 ./install.sh`.
+The check reads the local toolchain, development packages and license inputs without fetching or building. The setup expects Meson 1.3+, Wayland server 1.24+, wayland-protocols 1.47+, libdrm 2.4.129+, Pixman 0.46+, xkbcommon 1.8+ and GBM 21.1+. Set `MESON` to an executable path if necessary. Set `LGPL21_PATH` to a complete copy of LGPL 2.1 when your distribution lacks the common-licenses file. To limit parallel work, use `JOBS=2 CARGO_BUILD_JOBS=2 ./install.sh`.
 
 The build downloads locked Rust dependencies and exports two pinned upstream Git revisions for Sway and wlroots. It applies the included patches without changing an installed system compositor. On an offline workstation with a prepared Cargo cache, set `CARGO_NET_OFFLINE=true` and `VITALS_VENDOR_DIR` to a folder containing local Git repositories named `sway` and `wlroots` with the pinned objects.
 

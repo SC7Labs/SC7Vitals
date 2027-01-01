@@ -32,7 +32,7 @@ class WorkspacePrerequisites(unittest.TestCase):
         for tool, check in {
             "meson": 'test "$1" = --version',
             "pkg-config": 'test "$1" = --exists && { test -z "$MISSING" || '
-                          '{ test "$2" != egl && test "$2" != "wayland-server >= 1.22"; }; }',
+                          '{ test "$2" != egl && test "$2" != "wayland-server >= 1.24"; }; }',
             "cc": 'test "$1" = -E',
             "ninja": "exit 1",
             "wayland-scanner": "exit 1",
@@ -53,7 +53,7 @@ class WorkspacePrerequisites(unittest.TestCase):
 
     def test_collect_missing_packages_and_reject_invalid_settings(self):
         errors = self.check(success=False, MISSING="1")
-        self.assertIn("wayland-server >= 1.22", errors)
+        self.assertIn("wayland-server >= 1.24", errors)
         self.assertIn("egl", errors)
         self.assertIn("JOBS", self.check(success=False, JOBS="0"))
         self.assertIn("LGPL21_PATH", self.check(success=False, LGPL21_PATH="missing"))

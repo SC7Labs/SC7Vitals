@@ -21,8 +21,8 @@ jobs="${JOBS:-$(nproc)}"
 
 # Diagnose development packages before fetching either source tree. Show all
 # unsatisfied requirements together, including the minimum versions used here.
-for module in 'wayland-server >= 1.22' 'wayland-protocols >= 1.32' 'libdrm >= 2.4.114' \
-    'pixman-1 >= 0.42' 'xkbcommon >= 1.5' 'gbm >= 17.1' 'json-c >= 0.13' \
+for module in 'wayland-server >= 1.24' 'wayland-protocols >= 1.47' 'libdrm >= 2.4.129' \
+    'pixman-1 >= 0.46' 'xkbcommon >= 1.8' 'gbm >= 21.1' 'json-c >= 0.13' \
     wayland-client wayland-cursor wayland-scanner egl glesv2 libpcre2-8 libevdev \
     cairo pango pangocairo; do
     pkg-config --exists "$module" || missing+=("$module")
@@ -107,17 +107,17 @@ build="$work/build"
     --prefix=/usr --libdir=lib --strip \
     '-Dwlroots:backends=[]' -Dwlroots:session=disabled -Dwlroots:xwayland=disabled \
     -Dwlroots:examples=false -Dwlroots:renderers=gles2 -Dwlroots:allocators=gbm \
-    -Dman-pages=disabled -Dxwayland=disabled -Dtray=disabled \
+    -Dwlroots:color-management=disabled -Dman-pages=disabled -Dtray=disabled \
     -Dswaybar=false -Dswaynag=false -Dgdk-pixbuf=disabled
 if ! ninja -j "$jobs" -C "$build" > "$build/build.log" 2>&1; then
     tail -100 "$build/build.log" >&2
     exit 1
 fi
 "$meson" install -C "$build" --no-rebuild --destdir "$work/stage" --quiet
-# Sway 1.9 always builds its matching IPC client. Keep both private so the
+# Sway always builds its matching IPC client. Keep both private so the
 # desktop user doesn't have to install a second compositor to get swaymsg.
 cp "$work/stage/usr/bin/sway" "$work/stage/usr/bin/swaymsg" \
-    "$work/stage/usr/lib/libwlroots.so.12" "$work/release/"
+    "$work/stage/usr/lib/libwlroots-0.20.so" "$work/release/"
 
 echo 'Building the clipboard bridge'
 xml=wlr-data-control-unstable-v1
@@ -126,17 +126,17 @@ wayland-scanner private-code "$here/bridge/$xml.xml" "$work/$xml-protocol.c"
 cc -O2 -Wall -Wextra -pthread -I"$work" "$here/bridge/sc7_clipboard_bridge.c" \
     "$work/$xml-protocol.c" $(pkg-config --cflags --libs wayland-client) \
     -o "$work/release/clipboard-bridge"
-for binary in sway swaymsg libwlroots.so.12 clipboard-bridge; do
+for binary in sway swaymsg libwlroots-0.20.so clipboard-bridge; do
     strip --strip-unneeded "$work/release/$binary"
 done
 
 unset LD_LIBRARY_PATH
 linkage="$(ldd "$work/release/sway")"
-[[ $linkage == *"$work/release/libwlroots.so.12"* && $linkage != *"not found"* ]] ||
+[[ $linkage == *"$work/release/libwlroots-0.20.so"* && $linkage != *"not found"* ]] ||
     fail "Sway did not resolve its sibling library: $linkage"
 readelf -d "$work/release/sway" | grep -F '[$ORIGIN]' >/dev/null ||
     fail 'Wrong Sway library path'
-symbols="$(nm -D --defined-only "$work/release/libwlroots.so.12")"
+symbols="$(nm -D --defined-only "$work/release/libwlroots-0.20.so")"
 for symbol in wlr_wl_backend_find_by_display wlr_wl_backend_create \
     wlr_pixman_renderer_create wlr_egl_create_with_context \
     wlr_gles2_renderer_create wlr_gbm_allocator_create; do

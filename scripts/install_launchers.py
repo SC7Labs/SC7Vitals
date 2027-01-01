@@ -18,12 +18,14 @@ WORKSPACE = {
     "workspace/config": 0o644,
     "target/workspace/sway": 0o755,
     "target/workspace/swaymsg": 0o755,
-    "target/workspace/libwlroots.so.12": 0o644,
+    "target/workspace/libwlroots-0.20.so": 0o644,
     "target/workspace/clipboard-bridge": 0o755,
     "target/workspace/NOTICES.txt": 0o644,
 }
 NOTICES = ("THIRD_PARTY_NOTICES.txt", "COPYRIGHT-library.html")
 INVENTORY = ROOT / "DEPENDENCIES.json"
+# Releases built on wlroots 0.17 recorded this library name in their receipt.
+RETIRED_LIBRARY = "libwlroots.so.12"
 
 
 def desktop_exec(arguments):
@@ -216,8 +218,11 @@ def apply(action):
         expected = record.get("files") if isinstance(record, dict) else None
         if not isinstance(expected, dict) or record.get("app") != APP:
             raise ValueError("Invalid SC7Vitals installation receipt.")
-        old = next((paths for paths in (desktop_files, previous_workspace, built, complete)
-                    if set(expected) == set(map(str, paths))), None)
+        layouts = (desktop_files, previous_workspace, built, complete)
+        library = workspace_dir / "libwlroots-0.20.so"
+        layouts += tuple(tuple(workspace_dir / RETIRED_LIBRARY if p == library else p for p in paths)
+                         for paths in layouts[1:])
+        old = next((paths for paths in layouts if set(expected) == set(map(str, paths))), None)
         if old is None:
             raise ValueError("Receipt does not match this installation. Check XDG_BIN_HOME and XDG_DATA_HOME.")
         files = old if action == "uninstall" else tuple(dict.fromkeys((*files, *old)))
