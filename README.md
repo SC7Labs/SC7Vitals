@@ -1,4 +1,4 @@
-![SC7Vitals monitoring panels with GPU and CPU timelines, processes, thermals, memory, drive capacity, per-core load and fan speeds](assets/screenshots/workspace.png)
+![SC7Vitals four-pane workspace with GPU and processes at top left, COSMIC Files at top right, CPU and thermals below left, and memory, storage, per-core load and cooling below right](assets/screenshots/workspace.png)
 
 # SC7Vitals
 
@@ -6,9 +6,9 @@
 
 [**Download the latest release**](https://github.com/SC7Labs/SC7Vitals/releases/latest) · [Install](#install-on-pop_os) · [User guide](docs/USER_GUIDE.md) · [Compatibility](docs/COMPATIBILITY.md)
 
-**12% total CPU load. One core at 95%.** In the capture above, the blue line in **CPU utilization** tracks the busiest core. On the right, **Per-core load** highlights the same core, **C15**. Hover over an earlier spike on either the CPU or GPU graph to see which processes were busy and how temperatures and fan speeds changed.
+**6.3% total CPU load. One core at 41%.** The blue line in **CPU utilization** tracks the busiest core. At the right edge of the graph, the reading is 40.9%. Look across to **Per-core load** and you’ll see **C09** highlighted in blue. Hover over an earlier spike on either the CPU or GPU graph to see which processes were busy and how temperatures and fan speeds changed.
 
-*Monitoring panels from a 30-second capture at the 100 ms setting, arranged here without COSMIC Files and with numbered process labels. Drive capacity bars are available on `main`. The 1.0.2 packages predate this feature.*
+*SC7Vitals with COSMIC Files in the default four-pane workspace, showing 30 seconds at the 100 ms setting. Private names in Files are masked. The drive capacity bars are available on `main` and were added after version 1.0.2.*
 
 ## Highlights
 
@@ -92,7 +92,7 @@ An alert appears when the CPU reaches 90 °C or a GPU 85 °C, when either is lim
 - **B** sets a bookmark, **[** and **]** jump between them.
 - **Ctrl+E** saves a redacted copy. Process names and IDs and device names are replaced by numbered aliases, and times start at zero. Measured numbers stay, so the copy is not anonymous.
 
-**Sharing a screenshot?** Start a new session with `sc7-vitals --hide-pids` to mask process names and IDs on screen and in images. The Files pane still shows its contents. Crop it out, or use `sc7-vitals --dashboard --hide-pids` to capture the standalone view.
+**Sharing a screenshot?** Start a new session with `sc7-vitals --hide-pids` to mask process names and IDs on screen and in images. Check the Files pane separately. Cover private names in the file list and sidebar before sharing, or use `sc7-vitals --dashboard --hide-pids` for a standalone view.
 
 Recordings are JSON files that only your account can read. They contain process and device information. Review [privacy and recording guidance](docs/USER_GUIDE.md#permissions-and-privacy) before sharing one.
 
