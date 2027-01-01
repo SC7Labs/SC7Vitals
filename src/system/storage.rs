@@ -1,6 +1,6 @@
 use super::{number, paths, process, read, temp, Disk, IoTask, Process, Volume};
-use std::collections::{BTreeMap, HashMap};
-use std::ffi::CStr;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::ffi::{CStr, CString};
 use std::fs;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -33,6 +33,88 @@ pub(super) fn volumes() -> Vec<Volume> {
         }
     }
     data
+}
+
+/// A mount point as procfs writes it, with blanks and backslashes in octal.
+fn mount_point(text: &str) -> Option<CString> {
+    let mut path = Vec::with_capacity(text.len());
+    let mut rest = text.as_bytes();
+    while let Some((&byte, tail)) = rest.split_first() {
+        let octal = (byte == b'\\')
+            .then(|| std::str::from_utf8(tail.get(..3)?).ok())
+            .flatten()
+            .and_then(|digits| u8::from_str_radix(digits, 8).ok());
+        path.push(octal.unwrap_or(byte));
+        rest = if octal.is_some() { &tail[3..] } else { tail };
+    }
+    CString::new(path).ok()
+}
+
+/// A partition belongs to its disk, an encrypted or logical volume to the devices below it.
+fn disks_below(device: &Path, disks: &mut BTreeSet<String>) {
+    let Ok(device) = fs::canonicalize(device) else {
+        return;
+    };
+    let lower: Vec<_> = paths(device.join("slaves")).collect();
+    if !lower.is_empty() {
+        lower.iter().for_each(|path| disks_below(path, disks));
+        return;
+    }
+    let disk = if device.join("partition").exists() {
+        device.parent()
+    } else {
+        Some(device.as_path())
+    };
+    disks.extend(disk.and_then(|path| Some(path.file_name()?.to_str()?.to_owned())));
+}
+
+/// Used and total bytes of the mounted filesystems by drive. A filesystem counts once, however
+/// often it is mounted. One that spans several drives belongs to none of them.
+fn usage(
+    sys: &Path,
+    mounts: &str,
+    measure: impl Fn(&CStr) -> Option<Volume>,
+) -> BTreeMap<String, (u64, u64)> {
+    let mut usage = BTreeMap::new();
+    let (mut targets, mut counted) = (HashSet::new(), HashSet::new());
+    // The newest mount on a directory hides the earlier ones.
+    for line in mounts.lines().rev() {
+        let fields: Vec<_> = line.split(' ').collect();
+        let source = fields.iter().skip(6).skip_while(|f| **f != "-").nth(2);
+        let (Some(number), Some(target), Some(source)) = (fields.get(2), fields.get(4), source)
+        else {
+            continue;
+        };
+        if !targets.insert(*target) {
+            continue;
+        }
+        let block = |id: &str| fs::canonicalize(sys.join("dev/block").join(id)).ok();
+        // Btrfs and FUSE mounts have a number of their own. Their source names the device.
+        let Some(device) = block(number).or_else(|| {
+            let id = source
+                .starts_with("/dev/")
+                .then(|| fs::metadata(source).ok())??
+                .rdev();
+            block(&format!("{}:{}", libc::major(id), libc::minor(id)))
+        }) else {
+            continue;
+        };
+        if counted.contains(&device) {
+            continue;
+        }
+        let Some(volume) = mount_point(target).and_then(|path| measure(&path)) else {
+            continue;
+        };
+        let mut disks = BTreeSet::new();
+        disks_below(&device, &mut disks);
+        counted.insert(device);
+        if let (Some(disk), None) = (disks.pop_first(), disks.pop_first()) {
+            let (used, total) = usage.entry(disk).or_insert((0, 0));
+            *used += volume.used_bytes;
+            *total += volume.total_bytes;
+        }
+    }
+    usage
 }
 
 #[derive(Clone, Copy)]
@@ -111,12 +193,16 @@ pub(super) enum Cadence {
 // A timer fired a few milliseconds early should not lose a whole update.
 // Keep the deadline anchored to avoid increasing the long-term scan rate.
 const JITTER: Duration = Duration::from_millis(25);
+/// Free space changes slowly and mounts are rare.
+const USAGE_INTERVAL: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 pub(super) struct Sampler {
     devices: BTreeMap<(String, Option<u64>), Counters>,
     nvme: HashMap<String, NvmeMetadata>,
     smart: super::smart::Cache,
+    usage: BTreeMap<String, (u64, u64)>,
+    usage_time: Option<Instant>,
     // Distinguish recycled PIDs via the procfs file inode, without reading commands.
     tasks: HashMap<(u32, u64), (u64, u64)>,
     time: Option<Instant>,
@@ -207,6 +293,15 @@ impl Sampler {
             .time
             .replace(now)
             .map(|prev| now.duration_since(prev).as_secs_f64());
+        if self
+            .usage_time
+            .is_none_or(|last| now.duration_since(last) >= USAGE_INTERVAL)
+        {
+            let mounts = fs::read("/proc/self/mountinfo").unwrap_or_default();
+            let mounts = String::from_utf8_lossy(&mounts);
+            self.usage = usage(Path::new("/sys"), &mounts, |path| volume("", path));
+            self.usage_time = Some(now);
+        }
         let mut disks = Vec::new();
         let mut namespaces = BTreeMap::new();
         let mut next = BTreeMap::new();
@@ -220,9 +315,19 @@ impl Sampler {
             let Some(name) = path.file_name().and_then(|v| v.to_str()) else {
                 continue;
             };
+            let capacity = number::<u64>(path.join("size")).and_then(|n| n.checked_mul(512));
+            // Larger than its drive means that other drives hold a part of it.
+            let (used, total) = self
+                .usage
+                .get(name)
+                .copied()
+                .filter(|&(_, total)| capacity.is_none_or(|size| total <= size))
+                .unzip();
             let mut disk = Disk {
                 name: name.to_owned(),
-                capacity_bytes: number::<u64>(path.join("size")).and_then(|n| n.checked_mul(512)),
+                capacity_bytes: capacity,
+                fs_used_bytes: used,
+                fs_total_bytes: total,
                 ..Disk::default()
             };
             let seq = number(path.join("diskseq"));
@@ -436,6 +541,79 @@ mod tests {
         let mut unplugged = Disk::default();
         sampler.nvme_health(&root, Some(2), &mut unplugged);
         assert!(unplugged.health.is_none() && unplugged.temp_alarm.is_none());
+    }
+
+    #[test]
+    fn each_filesystem_counts_once_for_the_drive_below_it() {
+        use std::os::unix::fs::symlink;
+        let sys = std::env::temp_dir().join(format!("sc7vitals-usage-{}", std::process::id()));
+        let blocks = sys.join("dev/block");
+        fs::create_dir_all(&blocks).unwrap();
+        // EFI, LUKS with LVM and a second LUKS volume, one RAID over two drives, a loop device.
+        for (number, device, below) in [
+            ("259:0", "nvme0n1", &[][..]),
+            ("259:1", "nvme0n1/nvme0n1p1", &[]),
+            ("259:3", "nvme0n1/nvme0n1p3", &[]),
+            ("8:0", "sda", &[]),
+            ("8:1", "sda/sda1", &[]),
+            ("8:2", "sda/sda2", &[]),
+            ("8:16", "sdb", &[]),
+            ("253:0", "dm-0", &["nvme0n1/nvme0n1p3"]),
+            ("253:1", "dm-1", &["dm-0"]),
+            ("253:2", "dm-2", &["sda/sda1"]),
+            ("9:0", "md0", &["sda/sda2", "sdb"]),
+            ("7:0", "loop0", &[]),
+        ] {
+            let path = sys.join("devices").join(device);
+            fs::create_dir_all(path.join("slaves")).unwrap();
+            if device.contains('/') {
+                fs::write(path.join("partition"), "1").unwrap();
+            }
+            for lower in below {
+                let name = Path::new(lower).file_name().unwrap();
+                symlink(
+                    sys.join("devices").join(lower),
+                    path.join("slaves").join(name),
+                )
+                .unwrap();
+            }
+            symlink(&path, blocks.join(number)).unwrap();
+        }
+        let mounts = "\
+21 1 253:1 / / rw,relatime shared:1 - ext4 /dev/mapper/data-root rw
+22 21 259:1 / /boot/efi rw - vfat /dev/nvme0n1p1 rw
+23 21 253:2 / /old rw - ext4 /dev/mapper/hidden rw
+24 21 253:2 / /My\\040files rw - ext4 /dev/mapper/home rw
+25 21 253:1 /srv /srv rw master:2 shared:9 - ext4 /dev/mapper/data-root rw
+26 21 9:0 / /raid rw - ext4 /dev/md0 rw
+27 21 7:0 / /snap/a ro - squashfs /dev/loop0 ro
+28 21 0:50 / /run rw - tmpfs tmpfs rw
+29 21 0:61 / /net rw - nfs4 server:/export rw
+30 21 0:50 / /old rw - tmpfs tmpfs rw
+broken line";
+        let asked = std::cell::RefCell::new(Vec::new());
+        let found = usage(&sys, mounts, |path| {
+            let path = path.to_str().unwrap();
+            asked.borrow_mut().push(path.to_owned());
+            let (used_bytes, total_bytes) = match path {
+                "/" | "/srv" => (600, 900),
+                "/boot/efi" => (1, 4),
+                "/My files" => (200, 930),
+                "/raid" => (70, 80),
+                _ => (5, 5),
+            };
+            Some(Volume {
+                used_bytes,
+                total_bytes,
+                ..Volume::default()
+            })
+        });
+        fs::remove_dir_all(&sys).unwrap();
+        assert_eq!(found.get("nvme0n1"), Some(&(601, 904)));
+        assert_eq!(found.get("sda"), Some(&(200, 930)));
+        assert_eq!(found.get("sdb"), None);
+        // Neither a hidden mount nor one without a block device is asked for its size.
+        assert!(!asked.borrow().iter().any(|p| p == "/old" || p == "/net"));
     }
 
     #[test]

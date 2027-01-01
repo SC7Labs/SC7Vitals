@@ -2,6 +2,8 @@ use super::{
     charts::{total, Metric},
     *,
 };
+use sc7_vitals::{engine::ratio, system::Disk};
+
 impl Paint<'_> {
     pub(super) fn processor(&self, r: Rect) {
         let p = self.p;
@@ -278,46 +280,73 @@ impl Paint<'_> {
         let p = self.p;
         let Rect { x, w, .. } = r.inset(20.);
         let y = r.y;
+        let listed = self.steady(|f| !f.system.disks.is_empty());
+        let mut drives: Vec<_> = listed.system.disks.iter().collect();
         self.heading(
             r,
             "Storage",
             p.gold,
-            &format!(
-                "{} drives   /   Busy · Latency · Temp",
-                self.f.system.disks.len()
-            ),
+            &format!("{} drives   /   Busy · Latency · Temp", drives.len()),
         );
-        self.metric(
-            x,
-            y + 57.,
-            w / 2.,
-            "≈ Read",
-            &rate(total(self.f, |d| d.read_bps)),
-            p.blue,
-        );
-        self.metric(
-            x + w / 2.,
-            y + 57.,
-            w / 2.,
-            "≈ Write",
-            &rate(total(self.f, |d| d.write_bps)),
-            p.gold,
-        );
-        let count = ((r.h - 96.) / 25.).floor() as usize;
-        let mut ds: Vec<_> = self.f.system.disks.iter().collect();
-        ds.sort_by(|a, b| {
-            b.busy_pct
-                .unwrap_or(-1.)
-                .total_cmp(&a.busy_pct.unwrap_or(-1.))
-        });
-        for (i, d) in ds.iter().take(count).enumerate() {
-            let yy = y + 110. + i as f64 * 25.;
-            self.fit(rect(x, yy, w * 0.30, 0.), 14., p.soft, false, &d.name);
-            self.right(x + w * 0.48, yy, 13., p.ink, &pct(d.busy_pct));
-            self.right(x + w * 0.78, yy, 13., p.ink, &fmt(d.latency_ms, 2, " ms"));
-            self.right(x + w, yy, 13., p.ink, &temp(d.temp_c));
+        // Each drive has a line for its activity and one for its space. Put the totals on a single
+        // line when they would otherwise push out the transfer graph.
+        let row = 35.;
+        let stacked = r.h >= 141. + row * drives.len() as f64;
+        for (i, (label, value, color)) in [
+            ("≈ Read", total(self.f, |d| d.read_bps), p.blue),
+            ("≈ Write", total(self.f, |d| d.write_bps), p.gold),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (xx, half) = (x + i as f64 * w / 2., w / 2.);
+            if stacked {
+                self.metric(xx, y + 57., half, label, &rate(value), color);
+            } else {
+                let at = self.text(xx, y + 56., 13., p.soft, false, label) + 7.;
+                let area = rect(xx + at, y + 56., half - at - 4., 0.);
+                self.fit(area, 14., color, true, &rate(value));
+            }
         }
-        let start = 103. + 25. * (count.min(ds.len()) as f64);
+        let top = if stacked { 103. } else { 74. };
+        let count = ((r.h - top) / row).floor() as usize;
+        // The order only changes when the busiest drives have to be picked.
+        if drives.len() > count {
+            drives.sort_by(|a, b| {
+                b.busy_pct
+                    .unwrap_or(-1.)
+                    .total_cmp(&a.busy_pct.unwrap_or(-1.))
+            });
+            drives.truncate(count);
+        }
+        let amount = |d: &Disk| space(d.fs_used_bytes, d.fs_total_bytes.or(d.capacity_bytes));
+        self.font(12., false);
+        let widest = (drives.iter())
+            .map(|d| self.width(&amount(d)))
+            .fold(0., f64::max);
+        for (i, d) in drives.iter().enumerate() {
+            let yy = y + top + 7. + i as f64 * row;
+            let now = self.f.system.disks.iter().find(|v| v.name == d.name);
+            let busy = pct(now.and_then(|d| d.busy_pct));
+            let latency = fmt(now.and_then(|d| d.latency_ms), 2, " ms");
+            self.fit(rect(x, yy, w * 0.30, 0.), 14., p.soft, false, &d.name);
+            self.right(x + w * 0.48, yy, 13., p.ink, &busy);
+            self.right(x + w * 0.78, yy, 13., p.ink, &latency);
+            self.right(x + w, yy, 13., p.ink, &temp(now.and_then(|d| d.temp_c)));
+
+            let used = (d.fs_used_bytes.zip(d.fs_total_bytes))
+                .and_then(|(used, total)| ratio(used as f64, total as f64));
+            let (bar, text) = if used.is_some_and(|v| v >= 95.) {
+                (p.red, p.red)
+            } else {
+                (p.gold, p.ink)
+            };
+            let track = rect(x, yy + 8.5, w * 0.78 - widest - 12., 6.);
+            self.bar(track, used, bar);
+            self.right(x + w * 0.78, yy + 16., 12., p.soft, &amount(d));
+            self.right(x + w, yy + 16., 12., text, &pct(used));
+        }
+        let start = top + row * drives.len() as f64;
         if r.h - start > 26. {
             let (end, span) = self.span();
             let peak = self

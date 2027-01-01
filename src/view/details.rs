@@ -1,4 +1,5 @@
 use super::*;
+use sc7_vitals::engine::ratio;
 use std::fmt::Write;
 fn flag(v: Option<bool>) -> &'static str {
     match v {
@@ -257,6 +258,15 @@ pub fn report(h: &History, select: Focus, p: &Preferences) -> String {
         for d in &sys.disks {
             let _=writeln!(s,"\n{}   {}    {}    {}\n≈ Read {}  ≈ Write {}   In flight {}\n≈ Busy {}   ≈ Request latency {}",
             d.name,fmt(gib(d.capacity_bytes),1," GiB"),temp(d.temp_c),d.health.as_deref().unwrap_or("Health unavailable"),rate(d.read_bps),rate(d.write_bps),num(d.inflight),pct(d.busy_pct),fmt(d.latency_ms,2," ms"));
+            if let Some((used, total)) = d.fs_used_bytes.zip(d.fs_total_bytes) {
+                let _ = writeln!(
+                    s,
+                    "Mounted filesystems   {} used of {}   {}",
+                    fmt(gib(Some(used)), 1, " GiB"),
+                    fmt(gib(Some(total)), 1, " GiB"),
+                    pct(ratio(used as f64, total as f64))
+                );
+            }
             match d.smart_age_secs {
                 Some(age @ 0..=3600) => {
                     let flags = match d.smart_critical_warnings.as_deref() {

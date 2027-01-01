@@ -12,7 +12,10 @@ enum Source<'a> {
 struct Reading<'a> {
     label: String,
     source: Source<'a>,
+    /// The latest measurement. It decides the scale and the colour.
     value: f64,
+    /// False while the selected sample lacks this measurement.
+    current: bool,
 }
 
 impl Reading<'_> {
@@ -62,6 +65,39 @@ impl Source<'_> {
             Self::Other(..) | Self::Drive(_) => Refresh::Other,
         }
     }
+    /// The same channel in another sample, whatever its position there.
+    fn same(&self, other: &Source<'_>) -> bool {
+        match (self, other) {
+            (Self::Package, Source::Package) => true,
+            (Self::Gpu(a, hotspot), Source::Gpu(b, other)) => hotspot == other && a == b,
+            (Self::Ccd(a), Source::Ccd(b))
+            | (Self::Drive(a), Source::Drive(b))
+            | (Self::Other(a, _), Source::Other(b, _)) => a == b,
+            _ => false,
+        }
+    }
+    fn label(&self, f: &Frame) -> String {
+        match self {
+            Self::Package => format!(
+                "CPU · {}",
+                f.system.cpu.temp_source.as_deref().unwrap_or("Package")
+            ),
+            Self::Ccd(key) => key.replace("Tccd", "CCD "),
+            Self::Gpu(id, hotspot) => {
+                let index = f.gpus.iter().position(|g| g.id == *id).unwrap_or(0);
+                let vendor = &f.gpus[index].vendor;
+                let mut name = format!("{vendor} GPU");
+                if f.gpus.iter().filter(|g| g.vendor == *vendor).count() > 1 {
+                    name = format!("{name} {}", index + 1);
+                }
+                if *hotspot {
+                    name += " hotspot";
+                }
+                name
+            }
+            Self::Drive(name) | Self::Other(name, _) => (*name).to_owned(),
+        }
+    }
     fn read(&self, f: &Frame) -> Option<f64> {
         match self {
             Self::Package => f.system.cpu.temp_c,
@@ -86,40 +122,63 @@ impl Source<'_> {
     }
 }
 
-fn readings<'a>(f: &'a Frame) -> Vec<Reading<'a>> {
-    let mut out = vec![];
-    let mut add = |label: String, source: Source<'a>| {
-        if let Some(value) = source.read(f) {
-            out.push(Reading {
-                label,
-                source,
-                value,
-            });
+/// Every channel with a measurement in this sample, in the order of the collectors.
+fn measured(f: &Frame) -> impl Iterator<Item = (Source<'_>, f64)> {
+    std::iter::once(Source::Package)
+        .chain(f.system.cpu.ccd_c.iter().map(|(name, _)| Source::Ccd(name)))
+        .chain(
+            f.gpus
+                .iter()
+                .flat_map(|g| [Source::Gpu(&g.id, false), Source::Gpu(&g.id, true)]),
+        )
+        .chain(f.system.disks.iter().map(|d| Source::Drive(&d.name)))
+        .chain(
+            f.sensors
+                .iter()
+                .enumerate()
+                .map(|(i, s)| Source::Other(&s.name, i)),
+        )
+        .filter_map(|source| source.read(f).map(|value| (source, value)))
+}
+
+fn readings(f: &Frame) -> Vec<Reading<'_>> {
+    measured(f)
+        .map(|(source, value)| Reading {
+            label: source.label(f),
+            source,
+            value,
+            current: true,
+        })
+        .collect()
+}
+
+/// The channels of a sample and those measured shortly before it, in a steady order.
+/// A driver can miss one reading. Without its row, all other rows would change their
+/// place, height and text size for a single sample.
+fn channels<'a>(h: &'a History, f: &'a Frame) -> Vec<Reading<'a>> {
+    let mut out = readings(f);
+    for earlier in recent(h, f) {
+        let mut row = 0;
+        for (source, value) in measured(earlier) {
+            // The next row matches unless a channel came or went in between.
+            if let Some(i) = (row..out.len())
+                .chain(0..row)
+                .find(|&i| out[i].source.same(&source))
+            {
+                row = i + 1;
+                continue;
+            }
+            out.insert(
+                row,
+                Reading {
+                    label: source.label(earlier),
+                    source,
+                    value,
+                    current: false,
+                },
+            );
+            row += 1;
         }
-    };
-    let c = &f.system.cpu;
-    add(
-        format!("CPU · {}", c.temp_source.as_deref().unwrap_or("Package")),
-        Source::Package,
-    );
-    for (name, _) in &c.ccd_c {
-        add(name.replace("Tccd", "CCD "), Source::Ccd(name));
-    }
-    for (i, g) in f.gpus.iter().enumerate() {
-        let tag = format!("{} GPU", g.vendor);
-        let name = if f.gpus.iter().filter(|dev| dev.vendor == g.vendor).count() > 1 {
-            format!("{tag} {}", i + 1)
-        } else {
-            tag
-        };
-        add(name.clone(), Source::Gpu(&g.id, false));
-        add(format!("{name} hotspot"), Source::Gpu(&g.id, true));
-    }
-    for d in &f.system.disks {
-        add(d.name.clone(), Source::Drive(&d.name));
-    }
-    for (i, s) in f.sensors.iter().enumerate() {
-        add(s.name.clone(), Source::Other(&s.name, i));
     }
     out
 }
@@ -134,7 +193,7 @@ pub(super) fn temperatures(f: &Frame) -> Vec<(String, f64)> {
 impl Paint<'_> {
     pub(super) fn thermals(&self, r: Rect, inspecting: bool) {
         let p = self.p;
-        let readings = readings(self.f);
+        let readings = channels(self.h, self.f);
         let count = readings.len();
         let columns = if count <= 9 {
             1
@@ -185,7 +244,7 @@ impl Paint<'_> {
                 .replace("AMD TSI Addr ", "AMD TSI ")
                 .replace(" · Sensor ", " · S");
             let size = if row < 30. { 11.5 } else { 13. };
-            let value = format!("{:.0}°C", s.value);
+            let value = temp(s.current.then_some(s.value));
             self.font(size + 1., true);
             let value_width = self.width(&value);
             self.fit(
@@ -199,7 +258,7 @@ impl Paint<'_> {
                 x + col - value_width,
                 y + size,
                 size + 1.,
-                color,
+                if s.current { color } else { p.dim },
                 true,
                 &value,
             );
@@ -216,7 +275,7 @@ pub(crate) fn sensor_count(history: &History) -> usize {
     history
         .latest_for(Refresh::Other)
         .or_else(|| history.last())
-        .map_or(0, |f| readings(f).len())
+        .map_or(0, |f| channels(history, f).len())
 }
 pub(crate) fn atlas(c: &Context, w: f64, h: &History, prefs: &Preferences, light: bool) {
     let Some(f) = h.latest_for(Refresh::Other).or_else(|| h.last()) else {
@@ -235,7 +294,7 @@ pub(crate) fn atlas(c: &Context, w: f64, h: &History, prefs: &Preferences, light
     };
     d.color(p.bg, 1.);
     let _ = c.paint();
-    let sensors = readings(f);
+    let sensors = channels(h, f);
     if sensors.is_empty() {
         d.text(
             22.,
@@ -257,7 +316,8 @@ pub(crate) fn atlas(c: &Context, w: f64, h: &History, prefs: &Preferences, light
         }
         d.fill(rect(10., y, w - 20., 123.), 9., p.panel, 1.);
         d.fit(rect(28., y + 25., w - 163., 0.), 15., p.ink, true, &s.label);
-        d.right(w - 27., y + 25., 17., p.gold, &format!("{:.1}°C", s.value));
+        let value = fmt(s.current.then_some(s.value), 1, "°C");
+        d.right(w - 27., y + 25., 17., p.gold, &value);
         let g = rect(28., y + 39., w - 57., 52.);
         for j in 0..=4 {
             let x = g.x + g.w * j as f64 / 4.;
@@ -285,7 +345,7 @@ pub(crate) fn atlas(c: &Context, w: f64, h: &History, prefs: &Preferences, light
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{super::tests::painted, *};
     use sc7_vitals::thermal::Sensor;
     #[test]
     fn thermal_scale_and_trace_share_the_inspected_window_and_missing_samples() {
@@ -345,6 +405,85 @@ mod tests {
         c.status().unwrap();
     }
 
+    /// Ten channels at 100 ms. `change` takes readings out of single samples.
+    fn board(samples: u64, change: impl Fn(u64, &mut Frame)) -> History {
+        let mut h = History::default();
+        for step in 0..samples {
+            let mut f = Frame {
+                elapsed_ms: step * 100,
+                sensors: (0..9)
+                    .map(|i| Sensor {
+                        name: format!("Board {i}"),
+                        temp_c: 40. + i as f64,
+                    })
+                    .collect(),
+                ..Default::default()
+            };
+            f.system.cpu.temp_c = Some(50.);
+            change(step, &mut f);
+            h.add(f);
+        }
+        h
+    }
+
+    #[test]
+    fn a_missed_reading_keeps_its_row_until_the_channel_stays_away() {
+        let h = board(400, |step, f| match step {
+            20 => drop(f.sensors.remove(4)),
+            21 => f.sensors.clear(),
+            22 => f.system.cpu.temp_c = None,
+            30.. => drop(f.sensors.remove(4)),
+            _ => {}
+        });
+        let rows = |step: usize| channels(&h, &h.frames[step]);
+        let names = |step| -> Vec<_> { rows(step).into_iter().map(|r| r.label).collect() };
+        let missing = |step| -> Vec<_> {
+            rows(step)
+                .into_iter()
+                .filter(|r| !r.current)
+                .map(|r| r.label)
+                .collect()
+        };
+        let all = names(0);
+        assert_eq!(all.len(), 10);
+        assert_eq!(missing(19), [""; 0]);
+        assert_eq!(missing(20), ["Board 4"]);
+        assert_eq!(missing(21), all[1..]);
+        assert_eq!(missing(22), ["CPU · Package"]);
+        // Measured last at 2.9 s. Its row stays for 30 s and then goes.
+        for step in [20, 21, 22, 23, 30, 329] {
+            assert_eq!(names(step), all);
+        }
+        assert_eq!(names(330).len(), 9);
+        assert!(!names(330).contains(&all[5]));
+    }
+
+    #[test]
+    fn a_missed_reading_leaves_every_other_row_as_it_was() {
+        // Ten channels fill two columns, nine only one with taller rows.
+        let (w, h) = (560, 330);
+        let image = |miss: bool| {
+            let history = board(120, |step, f| {
+                if miss && step == 119 {
+                    f.sensors.remove(4);
+                }
+            });
+            painted(w, h, &history, |d, r| d.thermals(r, false))
+        };
+        let (whole, missed) = (image(false), image(true));
+        assert_ne!(whole, missed);
+        // "Board 4" is the sixth channel, on top of the second column.
+        let own = 44..44 + (h as usize - 54) / 5;
+        for (y, (a, b)) in whole.iter().zip(&missed).enumerate() {
+            let same = if own.contains(&y) {
+                a.len() / 2
+            } else {
+                a.len()
+            };
+            assert_eq!(a[..same], b[..same], "line {y}");
+        }
+    }
+
     #[test]
     fn full_history_includes_channels_beyond_card_capacity() {
         let mut h = History::default();
@@ -364,7 +503,8 @@ mod tests {
         f.elapsed_ms = 1000;
         assert_eq!(key.read(&f), Some(23.));
         h.add(f);
-        assert_eq!(sensor_count(&h), 41);
+        // The missing channel keeps its row for now.
+        assert_eq!(sensor_count(&h), 42);
         let surface = cairo::ImageSurface::create(cairo::Format::ARgb32, 560, 440).unwrap();
         let c = Context::new(&surface).unwrap();
         c.translate(0., -5100.);

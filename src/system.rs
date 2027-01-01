@@ -115,6 +115,12 @@ pub struct Memory {
 pub struct Disk {
     pub name: String,
     pub capacity_bytes: Option<u64>,
+    /// Used and total bytes of the mounted filesystems on this drive. Each counts once, also below
+    /// encryption, logical volumes or several mount points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fs_used_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fs_total_bytes: Option<u64>,
     pub read_bps: Option<f64>,
     pub write_bps: Option<f64>,
     pub busy_pct: Option<f64>,
