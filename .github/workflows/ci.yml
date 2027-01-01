@@ -17,7 +17,8 @@ concurrency:
 jobs:
   offline-checks:
     name: Locked build, telemetry, rendering and desktop integration
-    runs-on: ubuntu-24.04
+    # The first Ubuntu whose Wayland, libdrm and xkbcommon are new enough for wlroots 0.20.
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
       - name: Checkout exact source
