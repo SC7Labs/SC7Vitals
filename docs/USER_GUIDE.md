@@ -6,19 +6,19 @@ Watch CPU and GPU load, temperatures and fan speeds alongside your files. When a
 
 ## Install
 
-[Download SC7Vitals from GitHub Releases](https://github.com/SC7Labs/SC7Vitals/releases/tag/v1.0.2). Choose one package and [verify its checksum](DEPLOYMENT.md#install-one-copy).
+[Download SC7Vitals from GitHub Releases](https://github.com/SC7Labs/SC7Vitals/releases/tag/v1.1.0). Choose one package and [verify its checksum](DEPLOYMENT.md#install-one-copy).
 
 **Pop!_OS with COSMIC on x86-64**
 
-1. Download `sc7vitals_1.0.2_amd64.deb` from the 1.0.2 release.
+1. Download `sc7vitals_1.1.0_amd64.deb` from the 1.1.0 release.
 2. Double-click it in Files. In COSMIC Store, select **Install**, review the prompt and authenticate.
 3. Open **Applications** and search for **SC7Vitals**.
 
 **Install for your account only**
 
-Extract `SC7Vitals-1.0.2-x86_64-unknown-linux-gnu.tar.gz`. Open a terminal in the extracted folder and run `./install.sh` without sudo. Keep that folder for `./uninstall.sh`. Run `./install.sh --check` first if you want to check prerequisites.
+Extract `SC7Vitals-1.1.0-x86_64-unknown-linux-gnu.tar.gz`. Open a terminal in the extracted folder and run `./install.sh` without sudo. Keep that folder for `./uninstall.sh`. Run `./install.sh --check` first if you want to check prerequisites.
 
-The prebuilt packages target Pop!_OS 26.04 on x86-64 with glibc 2.39 or newer, GTK 3 and Wayland. The four-pane workspace requires a COSMIC Wayland session with stock COSMIC Files. SC7Vitals includes its own compositor, control client and clipboard bridge. A separate Sway installation is unnecessary.
+The prebuilt packages target Pop!_OS 26.04 on x86-64 with glibc 2.39 or newer, GTK 3 and Wayland. From 1.1.0 they also need libwayland 1.24 or newer, Pixman 0.44, Cairo 1.10 and Pango 1.44.3. The four-pane workspace requires a COSMIC Wayland session with stock COSMIC Files. SC7Vitals includes its own compositor, control client and clipboard bridge. A separate Sway installation is unnecessary.
 
 See [installation and recovery](DEPLOYMENT.md) for APT instructions, troubleshooting, upgrades and removal. For other architectures or incompatible libraries, try [building from source](DEPLOYMENT.md#build-from-source).
 

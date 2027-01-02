@@ -26,6 +26,8 @@ NOTICES = ("THIRD_PARTY_NOTICES.txt", "COPYRIGHT-library.html")
 INVENTORY = ROOT / "DEPENDENCIES.json"
 # Releases built on wlroots 0.17 recorded this library name in their receipt.
 RETIRED_LIBRARY = "libwlroots.so.12"
+# Prefix of the staging files beside each managed file.
+PARTIAL = ".sc7vitals-partial-"
 
 
 def desktop_exec(arguments):
@@ -157,7 +159,7 @@ def digest(contents):
 def write(path, pair, replace):
     path.parent.mkdir(parents=True, exist_ok=True)
     contents, mode = pair
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as staged:
+    with tempfile.NamedTemporaryFile(prefix=PARTIAL, dir=path.parent, delete=False) as staged:
         temp = Path(staged.name)
         try:
             staged.write(contents)
@@ -230,10 +232,14 @@ def apply(action):
     manages_workspace = files != desktop_files
     if manages_workspace and workspace_dir.is_symlink():
         raise ValueError(f"Refusing linked workspace directory {workspace_dir}")
+    desired = payload(desktop_files, workspace) if action == "install" else {}
     backup = {}
     for path in files:
         current = existing(path)
-        if current and digest(current[0]) != expected.get(str(path)):
+        # An installation that was ended midway left new files beside the old
+        # receipt. A file that already holds exactly the new contents is ours.
+        if (current and digest(current[0]) != expected.get(str(path))
+                and current[0] != desired.get(path, (None,))[0]):
             raise ValueError(f"Unmanaged or changed file, left installation untouched: {path}")
         backup[path] = current
     backup[receipt] = previous
@@ -242,11 +248,14 @@ def apply(action):
         if not shutil.which(command):
             raise ValueError(f"Missing {command}. Install shared-mime-info and desktop-file-utils.")
 
-    desired = {}
     if action == "install":
-        desired = payload(desktop_files, workspace)
         record = {"app": APP, "files": {str(p): digest(v[0]) for p, v in desired.items()}}
         desired[receipt] = ((json.dumps(record, sort_keys=True) + "\n").encode(), 0o600)
+
+    # Staging files that an ended installation could not remove.
+    for directory in {path.parent for path in files}:
+        for partial in directory.glob(PARTIAL + "*"):
+            partial.unlink()
 
     changed = []
     try:

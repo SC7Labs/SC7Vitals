@@ -20,6 +20,9 @@
   <categories><category>System</category><category>Monitor</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.1.0" date="2027-01-02" type="stable">
+      <description><p>Storage shows used and total space with a bar for each drive. Rows stay in place when a reading is missing. The included compositor is now wlroots 0.20.3 and Sway 1.12, which needs libwayland 1.24 or newer.</p></description>
+    </release>
     <release version="1.0.2" date="2026-12-31" type="stable">
       <description><p>SC7Vitals now collects only system and hardware readings. Older recordings still open, and the desktop keeps its existing refresh interval, startup preference and Files folder.</p></description>
     </release>
