@@ -408,6 +408,50 @@ class InstalledLauncherTests(unittest.TestCase):
         self.assertFalse(self.autostart.exists())
         self.assert_preserved()
 
+    def killed_after(self, writes, action="install"):
+        """Run the installer and end it with SIGKILL after it placed this many files."""
+        wrapper = (
+            "import os, runpy, signal, sys\n"
+            "left = [int(sys.argv[2])]\n"
+            "def counted(call):\n"
+            "    def run(*args, **kwargs):\n"
+            "        call(*args, **kwargs)\n"
+            "        left[0] -= 1\n"
+            "        if not left[0]:\n"
+            "            os.kill(os.getpid(), signal.SIGKILL)\n"
+            "    return run\n"
+            "os.replace, os.link = counted(os.replace), counted(os.link)\n"
+            "sys.argv = [sys.argv[1], sys.argv[3]]\n"
+            "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+        )
+        script = self.repo / "scripts/install_launchers.py"
+        result = subprocess.run(["/usr/bin/python3", "-B", "-c", wrapper, script, str(writes), action],
+                                env=self.env, capture_output=True, text=True, cwd=self.work, timeout=10)
+        self.assertEqual(result.returncode, -9, result.stderr)
+
+    def test_an_interrupted_installation_or_upgrade_can_be_run_again(self):
+        for writes in (1, 6, 10):
+            self.killed_after(writes)
+            self.assertFalse(self.receipt.exists())
+            self.install()
+            self.check_workspace()
+            self.uninstall()
+        for writes in (1, 3):
+            self.install()
+            self.built.write_text(f"#!/bin/sh\nexit {writes}\n")
+            for name in ("sway", "swaymsg"):
+                (self.outputs / name).write_text(f"{name} after {writes}\n")
+            before = self.receipt.read_bytes()
+            self.killed_after(writes)
+            self.assertEqual(self.receipt.read_bytes(), before)
+            self.install()
+            self.check_workspace()
+            self.assertEqual(self.binary.read_bytes(), self.built.read_bytes())
+            self.uninstall()
+        self.assertFalse(self.binary.exists() or self.receipt.exists() or self.workspace.exists())
+        self.assertEqual(list(self.home.rglob(".sc7vitals-partial-*")), [])
+        self.assert_preserved()
+
     def test_default_build_is_locked_before_copy(self):
         cargo = self.work / "cargo"
         cargo.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$HOME/build.args"\n')

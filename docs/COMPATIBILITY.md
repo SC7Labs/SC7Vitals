@@ -12,6 +12,10 @@
 
 The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and compatible Wayland libraries. Packages from 1.1.0 need newer libraries than 1.0.2 did: libwayland 1.24 or newer, Pixman 0.44, Cairo 1.10 and Pango 1.44.3. Pop!_OS 26.04 and Ubuntu 26.04 have them. Ubuntu 24.04 does not. APT refuses the Debian package where a library is too old, and `./install.sh --check` says it for the archive. The workspace uses the distribution’s `/usr/bin/cosmic-files` and the included compositor, control client and clipboard bridge. GPU readings depend on the installed driver.
 
+## Known limits
+
+On displays scaled above 100% (tested at 125%, 150% and 200%) the layout is correct, but the four panes are drawn at normal resolution and then enlarged, so text looks softer. Version 1.0.2 does the same. The single window (`sc7-vitals --dashboard`) does not pass through the included compositor, so this does not apply to it.
+
 ## Hardware coverage
 
 The [user guide](USER_GUIDE.md#read-the-lower-right-pane) explains how to read the per-core graphs and fan channels.

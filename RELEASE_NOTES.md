@@ -9,6 +9,7 @@ SC7Vitals puts live hardware graphs and a process list alongside COSMIC Files. P
 - **Space on each drive.** Storage shows used and total space, the percentage and a bar for every drive. Encrypted (LUKS) and logical (LVM) volumes are followed to their drive, and each filesystem counts once. A filesystem that spans several drives is not assigned to any of them.
 - **Steady rows.** Rows in Thermals, Storage and Cooling stay when a single reading is missing. Drives keep the order of their names.
 - **Newer compositor.** The included compositor is now wlroots 0.20.3 and Sway 1.12.
+- **Interrupted installation.** If the per-user installer is ended partway through, run it again. It no longer refuses the files it had already written.
 - **Documentation.** The README and user guide now describe every feature.
 
 ## Compatibility
@@ -18,6 +19,10 @@ The packages need newer libraries than 1.0.2 did: **libwayland 1.24 or newer**, 
 **Going back to 1.0.2.** With the per-user archive, run the 1.1.0 `./uninstall.sh` first, then the 1.0.2 `./install.sh`. Preferences and recordings stay. For the Debian package, see [upgrade, migration and rollback](docs/DEPLOYMENT.md#upgrade-migration-and-rollback).
 
 **Recording compatibility.** Version 1.1.0 opens earlier recordings. It only adds optional drive space fields, which 1.0.2 ignores. 1.0.0 and 1.0.1 require fields that recordings since 1.0.2 omit.
+
+## Known limits
+
+On displays scaled above 100% (tested at 125%, 150% and 200%) the layout is correct, but the four panes are drawn at normal resolution and then enlarged, so text looks softer. Version 1.0.2 does the same. The single window (`sc7-vitals --dashboard`) does not pass through the included compositor, so this does not apply to it.
 
 ## Install
 
