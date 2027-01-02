@@ -42,7 +42,7 @@ class InstalledLauncherTests(unittest.TestCase):
         self.sources = self.repo / "workspace"
         self.outputs.mkdir()
         self.sources.mkdir()
-        for name in ("sway", "swaymsg", "clipboard-bridge", "libwlroots.so.12", "NOTICES.txt"):
+        for name in ("sway", "swaymsg", "clipboard-bridge", "libwlroots-0.20.so", "NOTICES.txt"):
             output = self.outputs / name
             output.write_text(f"built {name}\n")
             output.chmod(0o755 if name in ("sway", "swaymsg", "clipboard-bridge") else 0o644)
@@ -120,7 +120,7 @@ class InstalledLauncherTests(unittest.TestCase):
 
     def check_workspace(self):
         entries = {
-            "sway": 0o755, "swaymsg": 0o755, "clipboard-bridge": 0o755, "libwlroots.so.12": 0o644,
+            "sway": 0o755, "swaymsg": 0o755, "clipboard-bridge": 0o755, "libwlroots-0.20.so": 0o644,
             "NOTICES.txt": 0o644, "session.py": 0o644, "config": 0o644,
         }
         self.assertEqual({f.name for f in self.workspace.iterdir()}, set(entries))
@@ -140,6 +140,33 @@ class InstalledLauncherTests(unittest.TestCase):
         self.workspace.rmdir()
         self.assertEqual(len(record["files"]), 4)
         self.receipt.write_text(json.dumps(record))
+
+    def old_generation(self):
+        """What a wlroots 0.17 release left: the same files under the old library name."""
+        self.install()
+        record = json.loads(self.receipt.read_text())
+        current = self.workspace / "libwlroots-0.20.so"
+        retired = current.rename(self.workspace / "libwlroots.so.12")
+        record["files"][str(retired)] = record["files"].pop(str(current))
+        self.receipt.write_text(json.dumps(record))
+        return retired
+
+    def test_replaces_and_removes_a_wlroots_0_17_installation(self):
+        retired = self.old_generation()
+        self.install()
+        self.assertFalse(retired.exists())
+        self.check_workspace()
+        self.uninstall()
+        retired = self.old_generation()
+        self.uninstall()
+        self.assertFalse(retired.exists() or self.receipt.exists() or self.workspace.exists())
+        retired = self.old_generation()
+        retired.write_text("edited")
+        before = self.receipt.read_bytes()
+        self.install(success=False)
+        self.assertEqual(retired.read_text(), "edited")
+        self.assertEqual(self.receipt.read_bytes(), before)
+        self.assert_preserved()
 
     def invoke(self, *command, success=True):
         result = subprocess.run(command, env=self.env, capture_output=True, text=True,
@@ -331,7 +358,7 @@ class InstalledLauncherTests(unittest.TestCase):
         (self.outputs / "sway").chmod(0o755)
         self.install()
         old = self.receipt.read_bytes()
-        (self.outputs / "libwlroots.so.12").unlink()
+        (self.outputs / "libwlroots-0.20.so").unlink()
         self.built.write_text("new release\n")
         self.install(success=False)
         self.assertNotEqual(self.binary.read_bytes(), self.built.read_bytes())

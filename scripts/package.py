@@ -54,7 +54,7 @@ RUNTIME = (APP, *(path for path in WORKSPACE if path.startswith("target/")))
 PERSONAL = re.compile(rb"(?<!/build)/(?:home|Users|media|mnt)/[^/\x00\s]+/|/(?:run|tmp)/user/\d+/")
 NATIVE = {
     "sway": (rb"sway version (\d+\.\d+(?:\.\d+)?)", "sway"),
-    "wlroots": (rb"wlroots version (\d+\.\d+(?:\.\d+)?)", "libwlroots.so.12"),
+    "wlroots": (rb"wlroots version (\d+\.\d+(?:\.\d+)?)", "libwlroots-0.20.so"),
 }
 
 

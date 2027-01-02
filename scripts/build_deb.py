@@ -21,7 +21,7 @@ LIB = Path("usr/lib/sc7-vitals")
 DOC = Path("usr/share/doc") / PACKAGE
 CLIENT = LIB / "sc7-vitals"
 WORKSPACE = LIB / "workspace"
-NATIVE = ("sway", "swaymsg", "clipboard-bridge", "libwlroots.so.12")
+NATIVE = ("sway", "swaymsg", "clipboard-bridge", "libwlroots-0.20.so")
 EXECUTABLES = {CLIENT, *(WORKSPACE / name for name in NATIVE[:3])}
 
 
@@ -84,7 +84,7 @@ def dependencies(work, stage):
     # Resolve all five ELF objects against this distribution. Only the private
     # sibling wlroots is provided by Vitals and excluded from external Depends.
     (work / "debian/control").write_text(f"Source: {PACKAGE}\n\nPackage: {PACKAGE}\nArchitecture: any\n")
-    (work / "debian/shlibs.local").write_text(f"libwlroots 12 {PACKAGE}\n")
+    (work / "debian/shlibs.local").write_text(f"libwlroots 0.20 {PACKAGE}\n")
     workspace = stage / WORKSPACE
     output = subprocess.check_output([
         "dpkg-shlibdeps", "-O", f"-x{PACKAGE}", f"-l{workspace}", stage / CLIENT,

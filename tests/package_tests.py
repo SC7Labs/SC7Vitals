@@ -103,7 +103,7 @@ class ArchiveTests(unittest.TestCase):
             self.assertIn(f"{dep['name']} {dep['version']}    {dep['license']}\n", notices)
         workspace = package / "target/workspace"
         native = (workspace / "NOTICES.txt").read_text()
-        for text in ("LGPL 2.1", "server-decoration.xml (source)", "idle.xml (source)",
+        for text in ("LGPL 2.1", "server-decoration.xml (source)",
                      "pointer-gestures-unstable-v1.xml", "Copyright © 2015, 2021 Red Hat Inc."):
             self.assertIn(text, native)
         self.assertEqual({c["name"] for c in report["native"]}, {"sway", "wlroots"})
@@ -275,7 +275,7 @@ class ArchiveTests(unittest.TestCase):
             receipt = json.loads((app / "install.json").read_text())
             self.assertEqual(len(receipt["files"]), 13)
             for path in ("workspace/session.py", "workspace/config", "target/workspace/sway",
-                         "target/workspace/clipboard-bridge", "target/workspace/libwlroots.so.12",
+                         "target/workspace/clipboard-bridge", "target/workspace/libwlroots-0.20.so",
                          "target/workspace/swaymsg",
                          "target/workspace/NOTICES.txt"):
                 installed = workspace / Path(path).name
@@ -284,7 +284,7 @@ class ArchiveTests(unittest.TestCase):
             for notice in packager.NOTICES:
                 self.assertEqual((workspace / notice).read_bytes(), (package / notice).read_bytes())
             self.assertIn("swaymsg version", run(workspace / "swaymsg", "--version"))
-            self.assertIn(str(workspace / "libwlroots.so.12"), run("ldd", workspace / "sway"))
+            self.assertIn(str(workspace / "libwlroots-0.20.so"), run("ldd", workspace / "sway"))
             self.assertIn("sway version", run(workspace / "sway", "--version").lower())
             run(workspace / "clipboard-bridge", "--help")
         run("./uninstall.sh")

@@ -10,7 +10,7 @@
 | Other x86-64 Linux distributions with COSMIC | Tier 2, best effort | Check the platform archive with `./install.sh --check`. Library versions and the location of Files can vary. |
 | Other desktops, distributions or CPU architectures | Community-supported | Try `sc7-vitals --dashboard` with GTK 3. For incompatible binaries, [build from source](DEPLOYMENT.md#build-from-source). |
 
-The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and compatible Wayland libraries. The workspace uses the distribution’s `/usr/bin/cosmic-files` and the included compositor, control client and clipboard bridge. GPU readings depend on the installed driver.
+The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and compatible Wayland libraries. Packages after 1.0.2 also need libwayland 1.24, libdrm 2.4.129 and libxkbcommon 1.8 or newer for the included compositor. Pop!_OS 26.04 and Ubuntu 26.04 have them. Ubuntu 25.10 and older and Debian 13 do not. The workspace uses the distribution’s `/usr/bin/cosmic-files` and the included compositor, control client and clipboard bridge. GPU readings depend on the installed driver.
 
 ## Hardware coverage
 

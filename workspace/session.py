@@ -353,7 +353,7 @@ def main():
         argv = argv[1:]
     if not argv:
         raise RuntimeError("Missing SC7Vitals executable")
-    if not all((BIN / name).is_file() for name in ('sway', 'swaymsg', 'libwlroots.so.12')):
+    if not all((BIN / name).is_file() for name in ('sway', 'swaymsg', 'libwlroots-0.20.so')):
         raise RuntimeError("Workspace files missing. Reinstall SC7Vitals or use --dashboard")
     if not os.environ.get('WAYLAND_DISPLAY') or not os.environ.get('XDG_RUNTIME_DIR'):
         raise RuntimeError("Launch from your Wayland desktop or use --dashboard")

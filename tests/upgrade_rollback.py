@@ -58,9 +58,11 @@ def check(directory, prior, current):
     run(exe, "--autostart", "on")
     login = entry.read_bytes()
     assert install(current) != before and entry.read_bytes() == login
-    # Older releases reject the expanded receipt with bundled swaymsg.
-    # Rehearse the documented recovery route without weakening ownership.
-    if not (prior / "target/workspace/swaymsg").exists() and (current / "target/workspace/swaymsg").exists():
+    # Older releases reject a receipt with bundled swaymsg or a newer wlroots
+    # library. Rehearse the documented recovery route without weakening ownership.
+    def native(tree):
+        return {p.name for p in (tree / "target/workspace").iterdir()}
+    if native(current) - native(prior):
         upgraded = receipt.read_bytes()
         refused = subprocess.run([prior / "install.sh", "--no-build"], env=env,
                                  text=True, capture_output=True, timeout=25)
