@@ -1,6 +1,6 @@
 [package]
 name = "sc7-vitals"
-version = "1.0.2"
+version = "1.1.0"
 authors = ["SC7Labs"]
 edition = "2021"
 rust-version = "1.92"

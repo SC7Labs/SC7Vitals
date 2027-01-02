@@ -8,7 +8,7 @@
 
 **6.3% total CPU load. One core at 41%.** The blue line in **CPU utilization** tracks the busiest core. At the right edge of the graph, the reading is 40.9%. Look across to **Per-core load** and you’ll see **C09** highlighted in blue. Hover over an earlier spike on either the CPU or GPU graph to see which processes were busy and how temperatures and fan speeds changed.
 
-*SC7Vitals with COSMIC Files in the default four-pane workspace, showing 30 seconds at the 100 ms setting. Private names in Files are masked. The drive capacity bars are available on `main` and were added after version 1.0.2.*
+*SC7Vitals with COSMIC Files in the default four-pane workspace, showing 30 seconds at the 100 ms setting. Private names in Files are masked.*
 
 ## Highlights
 
@@ -20,13 +20,13 @@
 
 ## Install on Pop!_OS
 
-1. Download the [AMD64 Debian package](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.2/sc7vitals_1.0.2_amd64.deb) and [verify its checksum](docs/DEPLOYMENT.md#install-one-copy).
+1. Download the [AMD64 Debian package](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.1.0/sc7vitals_1.1.0_amd64.deb) and [verify its checksum](docs/DEPLOYMENT.md#install-one-copy).
 2. Double-click the package in Files. Select **Install** in COSMIC Store and review the authorization prompt.
 3. Open **Applications** and search for **SC7Vitals**.
 
-For a single account, extract the [Linux x86-64 archive](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.0.2/SC7Vitals-1.0.2-x86_64-unknown-linux-gnu.tar.gz) and run `./install.sh` in the extracted folder without sudo. Keep that folder for removal. Choose one installation method.
+For a single account, extract the [Linux x86-64 archive](https://github.com/SC7Labs/SC7Vitals/releases/download/v1.1.0/SC7Vitals-1.1.0-x86_64-unknown-linux-gnu.tar.gz) and run `./install.sh` in the extracted folder without sudo. Keep that folder for removal. Choose one installation method.
 
-**Upgrading?** [Version 1.0.2](RELEASE_NOTES.md) keeps your refresh interval, startup preference and Files folder. You can still open recordings from earlier 1.0 releases.
+**Upgrading?** [Version 1.1.0](RELEASE_NOTES.md) keeps your refresh interval, startup preference and Files folder. You can still open recordings from earlier 1.0 releases. It needs newer system libraries than 1.0.2, listed in [platform coverage](docs/COMPATIBILITY.md#platform-support).
 
 The primary target is **Pop!_OS 26.04 x86-64 with COSMIC on Wayland**. The packages include the workspace compositor, control client and clipboard bridge. Other COSMIC distributions are best effort. Other desktops and architectures are community-supported. Check [platform and hardware coverage](docs/COMPATIBILITY.md) for the tested boundaries.
 
@@ -49,7 +49,7 @@ The default workspace divides one window into four equal panes. The status bar s
 
 ### Space on each drive
 
-**Storage** shows total read and write rates, plus busy time, request latency and temperature for each drive. On `main`, a second line shows used and total GiB and the percentage full. The bar turns red at 95%. Capacity updates every five seconds, even at the 100 ms setting.
+**Storage** shows total read and write rates, plus busy time, request latency and temperature for each drive. A second line shows used and total GiB and the percentage full. The bar turns red at 95%. Capacity updates every five seconds, even at the 100 ms setting.
 
 SC7Vitals counts each mounted filesystem once, including encrypted (LUKS) and logical (LVM) volumes. It skips filesystems that span multiple drives. If a drive has no readable filesystem, as with a locked volume, you see a dash and the drive size.
 

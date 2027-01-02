@@ -10,13 +10,13 @@
 | Other x86-64 Linux distributions with COSMIC | Tier 2, best effort | Check the platform archive with `./install.sh --check`. Library versions and the location of Files can vary. |
 | Other desktops, distributions or CPU architectures | Community-supported | Try `sc7-vitals --dashboard` with GTK 3. For incompatible binaries, [build from source](DEPLOYMENT.md#build-from-source). |
 
-The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and compatible Wayland libraries. Packages after 1.0.2 also need libwayland 1.24, libdrm 2.4.129 and libxkbcommon 1.8 or newer for the included compositor. Pop!_OS 26.04 and Ubuntu 26.04 have them. Ubuntu 25.10 and older and Debian 13 do not. The workspace uses the distribution’s `/usr/bin/cosmic-files` and the included compositor, control client and clipboard bridge. GPU readings depend on the installed driver.
+The prebuilt packages need glibc 2.39 or newer, GTK 3, Python 3.10 or newer and compatible Wayland libraries. Packages from 1.1.0 need newer libraries than 1.0.2 did: libwayland 1.24 or newer, Pixman 0.44, Cairo 1.10 and Pango 1.44.3. Pop!_OS 26.04 and Ubuntu 26.04 have them. Ubuntu 24.04 does not. APT refuses the Debian package where a library is too old, and `./install.sh --check` says it for the archive. The workspace uses the distribution’s `/usr/bin/cosmic-files` and the included compositor, control client and clipboard bridge. GPU readings depend on the installed driver.
 
 ## Hardware coverage
 
 The [user guide](USER_GUIDE.md#read-the-lower-right-pane) explains how to read the per-core graphs and fan channels.
 
-The evidence below comes from **earlier preview builds**. It describes the devices and counters checked on a physical Linux system. Support on another machine depends on its kernel, firmware, drivers and permissions. These observations do not certify version 1.0.2 or guarantee a particular sampling rate.
+The evidence below comes from **earlier preview builds**. It describes the devices and counters checked on a physical Linux system. Support on another machine depends on its kernel, firmware, drivers and permissions. These observations do not certify version 1.1.0 or guarantee a particular sampling rate.
 
 | Component | Earlier observations | Limits |
 | --- | --- | --- |
