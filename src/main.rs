@@ -81,20 +81,22 @@ fn run() -> Result<()> {
   --status / --stop Check or close this user's primary workspace only
   --new-window      Start a separate, unregistered workspace
   --import-rack     Import Files path and clipboard into a new profile only
-  --economy         GUI 500 ms secondary panels, 1 s inventory minimum\n                    Keep only selected live range. CLI slows inventory only.
+  --economy         Less background work: secondary panels at most every 500 ms,
+                    processes and fans every second, only the selected range kept.
+                    With --sample, only processes and fans slow down
   --idle-sampling   Drop to 1 Hz after 60 s without dashboard input
   --dashboard       Telemetry-only window without a nested session
   --autostart MODE  Start at desktop login (on, off or status). Use alone.
   --sample N        Print N live frames as JSON Lines (1 to {MAX_CLI_FRAMES})
-  --record DIR      Also save a new private capture after sampling
+  --record DIR      With --sample, also save the samples as a recording in DIR
   --interval MS     50, 100, 300, 500, 1000, 2000 or 5000 ms
                     GUI default 300 ms main graphs / 500 ms other panels
                     CLI default 1000 ms per complete sample
   --range SECONDS   Show 30, 60, 300 or 900 seconds
   --render PNG      Draw a capture or sampled frames offscreen to a new PNG
   --hide-pids       Hide process names and IDs on screen and in images only
-  --window-png PNG  Save the app window only after 1.5 seconds
-  --size WxH        Set viewport, e.g. 1480x840
+  --window-png PNG  Save a picture of the app window after 1.5 seconds
+  --size WxH        Size of the window or the --render picture, e.g. 1480x840
   --quit-after N    Close the live window after N seconds for qualification
   --timings         Write frame timings to stderr
   --version         Show version"
